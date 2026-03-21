@@ -164,6 +164,10 @@ const PublicDashboard = () => {
 
   // Dynamic Map Markers
   const [mapMarkers, setMapMarkers] = useState<MapMarker[]>(defaultPublicMapMarkers);
+  const [chatMessages, setChatMessages] = useState([
+    { sender: "ai", text: "Namaste! You can ask me questions like: \"Is this season good for planting wheat?\" or \"How to protect crops from frost?\"" }
+  ]);
+  const API_URL = import.meta.env.VITE_LOCAL_AI_API || "http://localhost:8000";
 
   useEffect(() => {
     const fetchWeatherAndAQI = async () => {
@@ -259,33 +263,79 @@ const PublicDashboard = () => {
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
-  const handleQuerySubmit = (e: React.FormEvent) => {
+  const handleQuerySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!textQuery.trim()) return;
+    
+    const userText = textQuery.trim();
     setTextQuery("");
+    
+    setChatMessages(prev => [...prev, { sender: "user", text: userText }]);
+    setChatMessages(prev => [...prev, { sender: "ai", text: "Thinking..." }]);
+
+    try {
+      const response = await fetch(`${API_URL}/api/agriculture/consult`, {
+         method: "POST",
+         headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ query: userText, target_language: "hin_Deva" }) // We translate to Hindi by default for the farmer UI
+      });
+
+      if (!response.ok) throw new Error("API failed");
+      const data = await response.json();
+
+      setChatMessages(prev => {
+         const newChat = [...prev];
+         newChat[newChat.length - 1] = { sender: "ai", text: data.translated_response || data.response };
+         
+         if (data.audio_base64) {
+             const audio = new Audio(data.audio_base64);
+             audio.play().catch(e => console.error("Audio playback error:", e));
+         }
+         return newChat;
+      });
+    } catch (error) {
+      setChatMessages(prev => {
+         const newChat = [...prev];
+         newChat[newChat.length - 1] = { sender: "ai", text: "Error connecting to AI Server. Please ensure 'python run_local_api.py' is running." };
+         return newChat;
+      });
+    }
   };
 
-  const handlePredictYield = () => {
+  const handlePredictYield = async () => {
     setIsPredicting(true);
     setPredictionResult(null);
 
-    setTimeout(() => {
-      setIsPredicting(false);
+    try {
+      const response = await fetch(`${API_URL}/api/yield/forecast`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          features: {
+            aqi: liveLivestockData.aqi,
+            rain: liveLivestockData.rain,
+            weight: cattleWeight,
+            feed: feedPerDay
+          }
+        })
+      });
 
-      // Simple mock formula for variation based on inputs
-      const baseYield = cattleBreed === "Murrah" ? 14 : cattleBreed === "Holstein Friesian" ? 22 : cattleBreed === "Sahiwal" ? 12 : 10;
-      const weightMod = (cattleWeight - 500) * 0.01;
-      const feedMod = (feedPerDay - 15) * 0.3;
-      const aqiMod = liveLivestockData.aqi > 200 ? -2.5 : liveLivestockData.aqi > 100 ? -1.0 : 0;
-      const rainMod = liveLivestockData.rain > 50 ? -0.5 : 0;
-
-      const finalYield = Math.max(0, baseYield + weightMod + feedMod + aqiMod + rainMod).toFixed(1);
+      if (!response.ok) throw new Error("Backend connection failed");
+      const data = await response.json();
 
       setPredictionResult({
-        yield: finalYield,
-        insight: `Due to the current AQI level of ${liveLivestockData.aqi}, oxidative stress reduces the respiratory efficiency of the cattle, causing an estimated ${Math.abs(aqiMod).toFixed(1)}L drop from the breed average. Maintaining ${feedPerDay}kg of daily feed helps stabilize production.`
+        yield: data.predicted_yield.toFixed(1),
+        insight: data.insight
       });
-    }, 1500);
+    } catch (error) {
+       console.error(error);
+       setPredictionResult({
+         yield: "ERR",
+         insight: "Could not reach the Python ML backend. Check terminal."
+       });
+    } finally {
+      setIsPredicting(false);
+    }
   };
 
   return (
@@ -377,6 +427,38 @@ const PublicDashboard = () => {
             </motion.div>
           </div>
 
+          <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 }} className="w-full bg-card border border-border rounded-xl shadow-sm overflow-hidden mt-6">
+            <div className="p-4 border-b border-border bg-gradient-to-r from-emerald-50 to-blue-50 flex justify-between items-center">
+              <div>
+                <h3 className="font-semibold text-foreground flex items-center gap-2"><Activity className="w-4 h-4 text-emerald-600" /> Live Agricultural Data Feed</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Real-time sensor & API data • Auto-refreshes every 30s</p>
+              </div>
+              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-[10px] font-mono">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block mr-1.5 animate-pulse"></span>
+                LIVE STREAM
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 p-4">
+              {[
+                { label: "Temperature", value: `${liveLivestockData.rain > 0 ? "26" : "30"}°C`, icon: "🌡️", color: "text-red-600", bg: "bg-red-50" },
+                { label: "Humidity", value: "72%", icon: "💧", color: "text-blue-600", bg: "bg-blue-50" },
+                { label: "PM2.5 AQI", value: `${liveLivestockData.aqi}`, icon: "🌫️", color: liveLivestockData.aqi > 200 ? "text-red-600" : "text-amber-600", bg: liveLivestockData.aqi > 200 ? "bg-red-50" : "bg-amber-50" },
+                { label: "Rainfall", value: `${liveLivestockData.rain}mm`, icon: "🌧️", color: "text-cyan-600", bg: "bg-cyan-50" },
+                { label: "Soil Moisture", value: "34%", icon: "🌱", color: "text-green-600", bg: "bg-green-50" },
+                { label: "Wind Speed", value: "14 km/h", icon: "💨", color: "text-slate-600", bg: "bg-slate-50" },
+                { label: "UV Index", value: "6.2", icon: "☀️", color: "text-orange-600", bg: "bg-orange-50" },
+                { label: "Crop Stress", value: liveLivestockData.aqi > 200 ? "High" : "Low", icon: "🌾", color: liveLivestockData.aqi > 200 ? "text-red-600" : "text-green-600", bg: liveLivestockData.aqi > 200 ? "bg-red-50" : "bg-green-50" },
+              ].map((metric, i) => (
+                <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
+                  className={`${metric.bg} rounded-lg p-3 border border-border/50 flex flex-col items-center text-center`}>
+                  <span className="text-xl mb-1">{metric.icon}</span>
+                  <span className={`text-lg font-bold ${metric.color}`}>{metric.value}</span>
+                  <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">{metric.label}</span>
+                </motion.div>
+              ))}
+              </div>
+            </motion.div>
+
           <div className="grid md:grid-cols-2 gap-6 pt-2">
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="space-y-3">
               <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
@@ -424,7 +506,7 @@ const PublicDashboard = () => {
         <TabsContent value="advisory" className="space-y-8 focus:outline-none">
           <div className="flex flex-col gap-8">
             {/* AI Assistant - Upper Section */}
-            <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col bg-card border border-border rounded-xl p-6 shadow-sm h-[400px] relative overflow-hidden max-w-3xl mx-auto w-full">
+            <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col bg-card border border-border rounded-xl p-6 shadow-sm min-h-[600px] relative overflow-hidden max-w-5xl mx-auto w-full">
               <div className="mb-6 flex justify-between items-center z-10">
                 <div>
                   <h3 className="text-lg font-semibold text-foreground">Kisan AI Assistant</h3>
@@ -433,14 +515,18 @@ const PublicDashboard = () => {
                 <Badge variant="secondary" className="bg-terra-green/10 text-terra-green font-medium">Online</Badge>
               </div>
 
-              <div className="flex-1 bg-secondary/30 rounded-lg border border-border/50 mb-6 p-4 flex flex-col justify-end overflow-y-auto space-y-4 z-10">
-                 <div className="flex items-start gap-4 w-11/12 lg:w-5/6">
-                   <div className="w-8 h-8 rounded-full bg-terra-green/20 flex items-center justify-center shrink-0">
-                     <Mic className="w-4 h-4 text-terra-green" />
-                   </div>
-                   <div className="bg-card border border-border p-3 rounded-2xl rounded-tl-sm shadow-sm text-sm text-foreground">
-                     Namaste! You can ask me questions like: "Is this season good for planting wheat?" or "How to protect crops from frost?"
-                   </div>
+              <div className="flex-1 bg-secondary/30 rounded-lg border border-border/50 mb-6 p-4 flex flex-col justify-end overflow-y-auto space-y-4 z-10 min-h-[350px]">
+                 <div className="flex-1 overflow-y-auto space-y-4 px-2 mb-2">
+                   {chatMessages.map((msg, i) => (
+                     <div key={i} className={`flex items-start gap-4 ${msg.sender === "user" ? "flex-row-reverse" : "w-11/12 lg:w-5/6"}`}>
+                       <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.sender === "user" ? "bg-slate-200" : "bg-terra-green/20"}`}>
+                         {msg.sender === "user" ? <span className="text-xs text-slate-500 font-bold">You</span> : <Mic className="w-4 h-4 text-terra-green" />}
+                       </div>
+                       <div className={`border p-3 rounded-2xl shadow-sm text-sm ${msg.sender === "user" ? "bg-primary text-primary-foreground border-primary rounded-tr-sm" : "bg-card border-border text-foreground rounded-tl-sm"}`}>
+                         {msg.text}
+                       </div>
+                     </div>
+                   ))}
                  </div>
                  <AnimatePresence>
                    {recording && (

@@ -297,30 +297,92 @@ const GovtOfficialDashboard = () => {
         });
     };
 
-    const handleRunManualSimulation = () => {
+    const handleRunManualSimulation = async () => {
         setIsSimulatingManual(true);
         setManualSimulationResult(null);
-        setTimeout(() => {
-            setIsSimulatingManual(false);
-            setManualSimulationResult({
-                predictedAqi: 445,
-                healthImpact: "Severe respiratory distress likely in Patiala and Karnal over the next 72 hours. High hospital admission rates expected. Significant long-term economic toll due to workforce illness."
+
+        // Native DOM scrape for sandbox
+        const getVal = (idx: number) => {
+            const inputs = document.querySelectorAll('.bg-slate-50.border-slate-200');
+            if(inputs && (inputs[idx] as HTMLInputElement)) return (inputs[idx] as HTMLInputElement).value;
+            return "0";
+        }
+
+        try {
+            const API_URL = import.meta.env.VITE_LOCAL_AI_API || "http://localhost:8000";
+            const response = await fetch(`${API_URL}/api/policy/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    scenario: `MANUAL OVERRIDE SCENARIO - Temp: ${getVal(0)}°C, Humidity: ${getVal(1)}%, Wind: ${getVal(2)} km/h, Rain: ${getVal(3)} mm, 12moRain: ${getVal(4)}mm, AQI: ${getVal(5)}, StubbleFires: ${getVal(6)}, CropYieldImpact: ${getVal(7)}tons/ha.`
+                })
             });
-            toast({ title: "ML Models Evaluation Complete", description: "AI predictions have been successfully generated based on manual inputs." });
-        }, 1500);
+
+            if (!response.ok) throw new Error("Failed connecting to ML backend");
+            const aiData = await response.json();
+            
+            const styledRecs = (aiData.recommended_policies || []).map((rec: any, i: number) => ({
+                id: `rec-ext-${i}`,
+                title: rec.title,
+                desc: rec.desc,
+                confidence: rec.confidence || 90,
+            }));
+
+            setManualSimulationResult({
+                predictedAqi: aiData.predicted_aqi || 445,
+                healthImpact: aiData.health_impact_assessment || "Severe impact assessed by local offline models.",
+                recommendations: styledRecs.length > 0 ? styledRecs : MANUAL_AI_RECOMMENDATIONS
+            });
+            
+            toast({ title: "ML Models Evaluation Complete", description: "AI predictions successfully generated based on manual inputs." });
+        } catch (error) {
+            console.error(error);
+            toast({ title: "Backend Offline", description: "Please ensure your local Python FastAPI is running on localhost:8000", variant: "destructive" });
+        } finally {
+            setIsSimulatingManual(false);
+        }
     };
 
-    const handleRunLiveSimulation = () => {
+    const handleRunLiveSimulation = async () => {
         setIsSimulatingLive(true);
         setLiveSimulationResult(null);
-        setTimeout(() => {
-            setIsSimulatingLive(false);
-            setLiveSimulationResult({
-                predictedAqi: 312,
-                healthImpact: "Based on LIVE weather patterns, respiratory risks are severely escalating across Ludhiana and Amritsar. Immediate tier-based action is necessary."
+        try {
+            const API_URL = import.meta.env.VITE_LOCAL_AI_API || "http://localhost:8000";
+            const response = await fetch(`${API_URL}/api/policy/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    scenario: `LIVE ENVIRONMENTAL DATA - Temp: ${weatherData.temp}°C, Humidity: ${weatherData.humidity}%, Wind: ${weatherData.wind} km/h, Rain: ${weatherData.rain} mm.`
+                })
             });
-            toast({ title: "Live AI Generation Complete", description: "3-tier atmospheric policy recommendations have been successfully generated." });
-        }, 1500);
+
+            if (!response.ok) throw new Error("Failed connecting to ML backend");
+            const aiData = await response.json();
+            
+            const styledRecs = (aiData.recommended_policies || []).map((rec: any, i: number) => ({
+                id: `rec-live-${i}`,
+                title: rec.title,
+                desc: rec.desc,
+                confidence: rec.confidence || 95,
+                type: rec.type || "Live Alert",
+                colorClass: "border-blue-200",
+                badgeClass: "bg-blue-100 text-blue-700",
+                btnClass: "bg-blue-50 text-blue-700"
+            }));
+
+            setLiveSimulationResult({
+                predictedAqi: aiData.predicted_aqi || 312,
+                healthImpact: aiData.health_impact_assessment || "Based on live environment, action is necessary.",
+                recommendations: styledRecs.length > 0 ? styledRecs : LIVE_AI_RECOMMENDATIONS
+            });
+            
+            toast({ title: "Live AI Generation Complete", description: "Policy recommendations successfully generated via Local LLM." });
+        } catch (error) {
+            console.error(error);
+            toast({ title: "Backend Offline", description: "Please ensure your local Python FastAPI is running on localhost:8000", variant: "destructive" });
+        } finally {
+            setIsSimulatingLive(false);
+        }
     };
 
     const handleDownloadReport = async () => {
@@ -565,7 +627,7 @@ const GovtOfficialDashboard = () => {
                                         <CheckCircle className="w-4 h-4" /> Recommended Tiered Action Plans
                                     </h5>
                                     <div className="grid lg:grid-cols-3 gap-6">
-                                        {LIVE_AI_RECOMMENDATIONS.map((rec) => (
+                                        {(liveSimulationResult.recommendations || LIVE_AI_RECOMMENDATIONS).map((rec: any) => (
                                             <div key={rec.id} className={`bg-white border-2 rounded-xl p-6 shadow-sm relative group flex flex-col justify-between hover:-translate-y-1 transition-all duration-300 ${rec.colorClass}`}>
                                                 <div>
                                                     <div className="flex justify-between items-start mb-4 gap-2">
@@ -754,7 +816,7 @@ const GovtOfficialDashboard = () => {
                                                     <CheckCircle className="w-4 h-4" /> Offline Recommended Actions
                                                 </h5>
                                                 <div className="grid lg:grid-cols-2 gap-6">
-                                                    {MANUAL_AI_RECOMMENDATIONS.map((rec) => (
+                                                    {(manualSimulationResult.recommendations || MANUAL_AI_RECOMMENDATIONS).map((rec: any) => (
                                                         <div key={rec.id} className="bg-white border border-indigo-200 rounded-xl p-6 shadow-md hover:shadow-lg transition-all relative group flex flex-col justify-between hover:-translate-y-1 overflow-hidden">
                                                             <div className="absolute top-0 left-0 w-1.5 h-full bg-indigo-500 group-hover:bg-indigo-600 transition-colors" />
                                                             <div>
