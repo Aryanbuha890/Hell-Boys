@@ -20,13 +20,23 @@ const statusCardBorder: Record<string, string> = {
     good: "border-border",
 };
 
-const mapMarkers = [
-    { id: 1, lat: 30.73, lng: 76.78, label: "Ludhiana", type: "AQI", value: "345 (Severe)", color: "#f97316" },
-    { id: 2, lat: 30.35, lng: 76.46, label: "Patiala", type: "CO2 Emissions", value: "High (Stubble)", color: "#64748b" },
-    { id: 3, lat: 31.32, lng: 75.57, label: "Jalandhar", type: "Water Level", value: "Depleted Zone", color: "#06b6d4" },
-    { id: 4, lat: 29.95, lng: 76.88, label: "Karnal", type: "Agriculture", value: "Wheat: Healthy", color: "#22c55e" },
-    { id: 5, lat: 30.04, lng: 75.33, label: "Mansa", type: "Cattle Yield", value: "-15% Milk Prod.", color: "#8b5cf6" },
-    { id: 6, lat: 31.63, lng: 74.87, label: "Amritsar", type: "AQI", value: "210 (Poor)", color: "#f97316" },
+interface MapMarker {
+  id: number;
+  lat: number;
+  lng: number;
+  label: string;
+  type: string;
+  color: string;
+  value: string;
+}
+
+const defaultMapMarkers: MapMarker[] = [
+    { id: 1, lat: 30.73, lng: 76.78, label: "Ludhiana", type: "AQI", value: "Loading...", color: "#f97316" },
+    { id: 2, lat: 30.35, lng: 76.46, label: "Patiala", type: "AQI", value: "Loading...", color: "#64748b" },
+    { id: 3, lat: 31.32, lng: 75.57, label: "Jalandhar", type: "AQI", value: "Loading...", color: "#06b6d4" },
+    { id: 4, lat: 29.95, lng: 76.88, label: "Karnal", type: "AQI", value: "Loading...", color: "#22c55e" },
+    { id: 5, lat: 30.04, lng: 75.33, label: "Mansa", type: "AQI", value: "Loading...", color: "#8b5cf6" },
+    { id: 6, lat: 31.63, lng: 74.87, label: "Amritsar", type: "AQI", value: "Loading...", color: "#f97316" },
 ];
 
 const MANUAL_AI_RECOMMENDATIONS = [
@@ -85,6 +95,9 @@ const GovtOfficialDashboard = () => {
     const [liveSimulationResult, setLiveSimulationResult] = useState<any>(null);
 
     const [weatherData, setWeatherData] = useState({ temp: 30, humidity: 80, wind: 20, rain: 45, pm25: 287, aqi: 141, fireZones: 23 });
+    
+    // Dynamic Map Markers
+    const [mapMarkers, setMapMarkers] = useState<MapMarker[]>(defaultMapMarkers);
     const { toast } = useToast();
 
     // Fetch live weather data on mount
@@ -136,6 +149,36 @@ const GovtOfficialDashboard = () => {
             }
         };
         fetchData();
+
+        const fetchMapData = async () => {
+            try {
+                const updatedMarkers = await Promise.all(defaultMapMarkers.map(async (loc) => {
+                    const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lng}&current=us_aqi`);
+                    const data = await res.json();
+                    const aqi = data?.current?.us_aqi || 0;
+                    
+                    let color = "#22c55e"; // green
+                    let valueStr = `${aqi} (Good)`;
+                    
+                    if (aqi > 150) {
+                        color = "#ef4444"; // red
+                        valueStr = `${aqi} (Severe)`;
+                    } else if (aqi > 80) {
+                        color = "#f97316"; // orange
+                        valueStr = `${aqi} (Moderate/Poor)`;
+                    } else if (aqi === 0) {
+                        valueStr = loc.value;
+                        color = loc.color;
+                    }
+                    
+                    return { ...loc, color, value: valueStr };
+                }));
+                setMapMarkers(updatedMarkers);
+            } catch (e) {
+                console.error("Failed to fetch map markers", e);
+            }
+        };
+        fetchMapData();
     }, []);
 
     const handlePublish = (title: string, desc: string) => {

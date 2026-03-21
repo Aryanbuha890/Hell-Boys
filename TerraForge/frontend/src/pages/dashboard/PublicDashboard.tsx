@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
+import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
 import {
   Mic, MicOff, AlertTriangle, TrendingUp, TrendingDown, Beef, Wind,
   Map as MapIcon, CloudRain, Droplets, ThermometerSun, Send, Brain, Loader2, CheckCircle, Activity, Info
@@ -14,6 +16,23 @@ import {
   ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from "recharts";
 import MandiPrices from "../../components/dashboard/MandiPrices";
+
+interface MapMarker {
+  id: number;
+  lat: number;
+  lng: number;
+  label: string;
+  type: string;
+  color: string;
+  value: string;
+}
+
+const defaultPublicMapMarkers: MapMarker[] = [
+  { id: 1, lat: 30.23, lng: 75.8, label: "Sangrur Field 1", type: "Stubble Fire", color: "#ef4444", value: "Loading..." },
+  { id: 2, lat: 30.26, lng: 75.85, label: "Sangrur Field 2", type: "Stubble Fire", color: "#ef4444", value: "Loading..." },
+  { id: 3, lat: 30.15, lng: 75.7, label: "Mandi Area", type: "Air Quality", color: "#f97316", value: "Loading..." },
+  { id: 4, lat: 30.3, lng: 75.9, label: "Livestock Zone", type: "Safe Temp", color: "#22c55e", value: "Loading..." },
+];
 
 const farmerAlerts = [
   { severity: "critical", text: "AQI exceeds 400 in Sangrur — respiratory advisory issued", time: "12 min ago" },
@@ -85,6 +104,9 @@ const PublicDashboard = () => {
   const [isPredicting, setIsPredicting] = useState(false);
   const [predictionResult, setPredictionResult] = useState<PredictionResult | null>(null);
 
+  // Dynamic Map Markers
+  const [mapMarkers, setMapMarkers] = useState<MapMarker[]>(defaultPublicMapMarkers);
+
   useEffect(() => {
     const fetchWeatherAndAQI = async () => {
       try {
@@ -124,6 +146,41 @@ const PublicDashboard = () => {
       }
     };
     fetchWeatherAndAQI();
+
+    const fetchMapData = async () => {
+      try {
+        const updatedMarkers = await Promise.all(defaultPublicMapMarkers.map(async (loc) => {
+          const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lng}&current=us_aqi,pm2_5`);
+          const data = await res.json();
+          const aqi = data?.current?.us_aqi || 0;
+          
+          let color = "#22c55e"; // green (Safe)
+          let valueStr = `AQI: ${aqi} (Safe)`;
+          let typeStr = "Air Quality";
+          
+          if (aqi > 150) {
+             color = "#ef4444"; // red (Critical)
+             valueStr = `AQI: ${aqi} (Critical Risk)`;
+             typeStr = "Stubble Fire Alert";
+          } else if (aqi > 80) {
+             color = "#f97316"; // orange (Warning)
+             valueStr = `AQI: ${aqi} (Poor)`;
+             typeStr = "AQI Warning";
+          } else if (aqi === 0) {
+             // fallback
+             valueStr = loc.value;
+             typeStr = loc.type;
+             color = loc.color;
+          }
+          
+          return { ...loc, type: typeStr, color, value: valueStr };
+        }));
+        setMapMarkers(updatedMarkers);
+      } catch (e) {
+        console.error("Failed to fetch map data APIs", e);
+      }
+    };
+    fetchMapData();
 
     const handleStorageChange = () => {
       const stored = localStorage.getItem("tf_published_policies");
@@ -221,18 +278,24 @@ const PublicDashboard = () => {
               </div>
             </motion.div>
 
-            <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }} className="md:col-span-2 bg-card border border-border rounded-xl shadow-sm relative overflow-hidden h-[300px] flex items-center justify-center group">
-              <div className="absolute inset-0 bg-secondary/50 flex items-center justify-center">
-                <div className="text-center p-6 bg-card/80 backdrop-blur-sm rounded-xl border border-border/50 shadow-sm transition-transform group-hover:scale-105">
-                  <MapIcon className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-                  <h3 className="font-medium text-foreground">Interactive Weather Map</h3>
-                  <p className="text-sm text-muted-foreground mt-1 max-w-[250px]">
-                    Geospatial view of crop burning, AQI heatmaps, and local forecasts.
-                  </p>
-                  <Button variant="outline" size="sm" className="mt-4">Explore Map</Button>
-                </div>
+            <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }} className="md:col-span-2 bg-card border border-border rounded-xl shadow-sm relative overflow-hidden h-[300px] flex items-center justify-center group flex-col">
+              <div className="absolute inset-0 z-10 w-full h-full">
+                <MapContainer center={[30.23, 75.8]} zoom={10} style={{ height: '100%', width: '100%' }} attributionControl={false}>
+                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  {mapMarkers.map((m) => (
+                      <CircleMarker key={m.id} center={[m.lat, m.lng]} radius={12}
+                          pathOptions={{ color: m.color, fillColor: m.color, fillOpacity: 0.7, weight: 2 }}>
+                          <Popup className="font-sans">
+                              <div className="flex flex-col gap-1 min-w-[120px]">
+                                  <span className="text-sm font-bold text-slate-800 border-b pb-1">{m.label}</span>
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded text-white uppercase tracking-wider w-fit mt-1" style={{ backgroundColor: m.color }}>{m.type}</span>
+                                  <span className="text-xs font-semibold text-slate-600 mt-1">{m.value}</span>
+                              </div>
+                          </Popup>
+                      </CircleMarker>
+                  ))}
+                </MapContainer>
               </div>
-              <div className="absolute inset-0 pointer-events-none opacity-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-blue-500 via-transparent to-transparent" />
             </motion.div>
           </div>
 
