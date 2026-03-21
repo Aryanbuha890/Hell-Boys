@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
+import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
 import {
   Mic, MicOff, AlertTriangle, TrendingUp, TrendingDown, Beef, Wind,
   Map as MapIcon, CloudRain, Droplets, ThermometerSun, Send, Brain, Loader2, CheckCircle, Activity, Info
@@ -14,6 +16,23 @@ import {
   ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from "recharts";
 import MandiPrices from "../../components/dashboard/MandiPrices";
+
+interface MapMarker {
+  id: number;
+  lat: number;
+  lng: number;
+  label: string;
+  type: string;
+  color: string;
+  value: string;
+}
+
+const defaultPublicMapMarkers: MapMarker[] = [
+  { id: 1, lat: 30.23, lng: 75.8, label: "Sangrur Field 1", type: "Stubble Fire", color: "#ef4444", value: "Loading..." },
+  { id: 2, lat: 30.26, lng: 75.85, label: "Sangrur Field 2", type: "Stubble Fire", color: "#ef4444", value: "Loading..." },
+  { id: 3, lat: 30.15, lng: 75.7, label: "Mandi Area", type: "Air Quality", color: "#f97316", value: "Loading..." },
+  { id: 4, lat: 30.3, lng: 75.9, label: "Livestock Zone", type: "Safe Temp", color: "#22c55e", value: "Loading..." },
+];
 
 const farmerAlerts = [
   { severity: "critical", text: "AQI exceeds 400 in Sangrur — respiratory advisory issued", time: "12 min ago" },
@@ -78,28 +97,90 @@ const PublicDashboard = () => {
 
   // AI Milk Yield Variables
   const [liveLivestockData, setLiveLivestockData] = useState({ rain: 45, aqi: 141 });
+  const [weatherCardData, setWeatherCardData] = useState({ temp: 28, humidity: 65, wind: 12, rain: 0 });
   const [cattleBreed, setCattleBreed] = useState("Murrah");
   const [cattleWeight, setCattleWeight] = useState<number>(550);
   const [feedPerDay, setFeedPerDay] = useState<number>(18);
   const [isPredicting, setIsPredicting] = useState(false);
   const [predictionResult, setPredictionResult] = useState<PredictionResult | null>(null);
 
+  // Dynamic Map Markers
+  const [mapMarkers, setMapMarkers] = useState<MapMarker[]>(defaultPublicMapMarkers);
+
   useEffect(() => {
-    const fetchWeather = async () => {
+    const fetchWeatherAndAQI = async () => {
       try {
-        const res = await fetch("https://api.weatherapi.com/v1/current.json?key=1f5fa4ee176e4c7ba7e193910242510&q=Punjab&aqi=yes");
-        const data = await res.json();
-        if (data?.current) {
-          setLiveLivestockData({
-            rain: data.current.precip_mm || 0,
-            aqi: Math.round(data.current.air_quality["pm2_5"] || 150)
+        const resWeather = await fetch("https://api.open-meteo.com/v1/forecast?latitude=21.17024&longitude=72.831062&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&timezone=auto");
+        const weatherData = await resWeather.json();
+        
+        let newRain = 0;
+        if (weatherData?.current) {
+          setWeatherCardData({
+            temp: weatherData.current.temperature_2m || 0,
+            humidity: weatherData.current.relative_humidity_2m || 0,
+            wind: weatherData.current.wind_speed_10m || 0,
+            rain: weatherData.current.precipitation || 0
           });
+          newRain = weatherData.current.precipitation || 0;
         }
+
+        // OpenAQ v2 is deprecated and returns 410 Gone, using Open-Meteo Air Quality as a fallback
+        const resAQI = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=21.17024&longitude=72.831062&current=pm2_5");
+        const aqiData = await resAQI.json();
+        let newAqi = 141;
+
+        if (aqiData?.current?.pm2_5 !== undefined) {
+          const pm25 = aqiData.current.pm2_5;
+          let value;
+          if (pm25 <= 30) value = (pm25 / 30) * 50;
+          else if (pm25 <= 60) value = 50 + ((pm25 - 30) / 30) * 50;
+          else if (pm25 <= 90) value = 100 + ((pm25 - 60) / 30) * 100;
+          else value = 200 + ((pm25 - 90) / 30) * 100;
+          newAqi = Math.round(value);
+        }
+
+        setLiveLivestockData({ rain: newRain, aqi: newAqi });
+
       } catch (e) {
-        console.error("Failed to fetch live weather", e);
+        console.error("Failed to fetch live data", e);
       }
     };
-    fetchWeather();
+    fetchWeatherAndAQI();
+
+    const fetchMapData = async () => {
+      try {
+        const updatedMarkers = await Promise.all(defaultPublicMapMarkers.map(async (loc) => {
+          const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lng}&current=us_aqi,pm2_5`);
+          const data = await res.json();
+          const aqi = data?.current?.us_aqi || 0;
+          
+          let color = "#22c55e"; // green (Safe)
+          let valueStr = `AQI: ${aqi} (Safe)`;
+          let typeStr = "Air Quality";
+          
+          if (aqi > 150) {
+             color = "#ef4444"; // red (Critical)
+             valueStr = `AQI: ${aqi} (Critical Risk)`;
+             typeStr = "Stubble Fire Alert";
+          } else if (aqi > 80) {
+             color = "#f97316"; // orange (Warning)
+             valueStr = `AQI: ${aqi} (Poor)`;
+             typeStr = "AQI Warning";
+          } else if (aqi === 0) {
+             // fallback
+             valueStr = loc.value;
+             typeStr = loc.type;
+             color = loc.color;
+          }
+          
+          return { ...loc, type: typeStr, color, value: valueStr };
+        }));
+        setMapMarkers(updatedMarkers);
+      } catch (e) {
+        console.error("Failed to fetch map data APIs", e);
+      }
+    };
+    fetchMapData();
 
     const handleStorageChange = () => {
       const stored = localStorage.getItem("tf_published_policies");
@@ -176,39 +257,45 @@ const PublicDashboard = () => {
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="md:col-span-1 bg-gradient-to-br from-blue-500 to-blue-700 rounded-xl p-6 shadow-md text-white flex flex-col justify-between h-[300px]">
               <div>
                 <p className="text-blue-100 font-medium whitespace-nowrap overflow-hidden text-ellipsis">Current Location</p>
-                <h3 className="text-2xl font-semibold">Sangrur, Punjab</h3>
+                <h3 className="text-2xl font-semibold">Surat, Gujarat</h3>
               </div>
               <div className="flex flex-col items-center justify-center space-y-2 flex-grow">
                 <div className="flex items-center gap-4">
                   <CloudRain className="w-16 h-16 text-blue-100" />
-                  <span className="text-6xl font-light">28°</span>
+                  <span className="text-6xl font-light">{Math.round(weatherCardData.temp)}°</span>
                 </div>
-                <p className="text-blue-100 font-medium">Partly Cloudy</p>
+                <p className="text-blue-100 font-medium">Active API Sync</p>
               </div>
               <div className="grid grid-cols-2 gap-4 border-t border-blue-400/30 pt-4 mt-2">
                 <div className="flex items-center gap-2">
                   <Wind className="w-4 h-4 text-blue-200" />
-                  <span className="text-sm">12 km/h</span>
+                  <span className="text-sm">{weatherCardData.wind} km/h</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Droplets className="w-4 h-4 text-blue-200" />
-                  <span className="text-sm">65%</span>
+                  <span className="text-sm">{weatherCardData.humidity}%</span>
                 </div>
               </div>
             </motion.div>
 
-            <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }} className="md:col-span-2 bg-card border border-border rounded-xl shadow-sm relative overflow-hidden h-[300px] flex items-center justify-center group">
-              <div className="absolute inset-0 bg-secondary/50 flex items-center justify-center">
-                <div className="text-center p-6 bg-card/80 backdrop-blur-sm rounded-xl border border-border/50 shadow-sm transition-transform group-hover:scale-105">
-                  <MapIcon className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-                  <h3 className="font-medium text-foreground">Interactive Weather Map</h3>
-                  <p className="text-sm text-muted-foreground mt-1 max-w-[250px]">
-                    Geospatial view of crop burning, AQI heatmaps, and local forecasts.
-                  </p>
-                  <Button variant="outline" size="sm" className="mt-4">Explore Map</Button>
-                </div>
+            <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }} className="md:col-span-2 bg-card border border-border rounded-xl shadow-sm relative overflow-hidden h-[300px] flex items-center justify-center group flex-col">
+              <div className="absolute inset-0 z-10 w-full h-full">
+                <MapContainer center={[30.23, 75.8]} zoom={10} style={{ height: '100%', width: '100%' }} attributionControl={false}>
+                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  {mapMarkers.map((m) => (
+                      <CircleMarker key={m.id} center={[m.lat, m.lng]} radius={12}
+                          pathOptions={{ color: m.color, fillColor: m.color, fillOpacity: 0.7, weight: 2 }}>
+                          <Popup className="font-sans">
+                              <div className="flex flex-col gap-1 min-w-[120px]">
+                                  <span className="text-sm font-bold text-slate-800 border-b pb-1">{m.label}</span>
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded text-white uppercase tracking-wider w-fit mt-1" style={{ backgroundColor: m.color }}>{m.type}</span>
+                                  <span className="text-xs font-semibold text-slate-600 mt-1">{m.value}</span>
+                              </div>
+                          </Popup>
+                      </CircleMarker>
+                  ))}
+                </MapContainer>
               </div>
-              <div className="absolute inset-0 pointer-events-none opacity-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-blue-500 via-transparent to-transparent" />
             </motion.div>
           </div>
 
@@ -409,10 +496,10 @@ const PublicDashboard = () => {
 
                       <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex justify-between items-center group hover:bg-slate-100 transition-colors">
                         <div>
-                          <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1 block">Current API AQI (PM2.5)</Label>
+                          <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1 block">Current Live AQI</Label>
                           <div className="flex items-end gap-1">
                             <span className="text-2xl font-extrabold text-slate-800">{liveLivestockData.aqi}</span>
-                            <span className="text-sm font-bold text-slate-400 mb-1">EPA</span>
+                            <span className="text-sm font-bold text-slate-400 mb-1">Index</span>
                           </div>
                         </div>
                         <Wind className="w-8 h-8 text-orange-300 group-hover:text-amber-500 transition-colors" />
