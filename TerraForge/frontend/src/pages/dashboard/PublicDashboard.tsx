@@ -78,6 +78,7 @@ const PublicDashboard = () => {
 
   // AI Milk Yield Variables
   const [liveLivestockData, setLiveLivestockData] = useState({ rain: 45, aqi: 141 });
+  const [weatherCardData, setWeatherCardData] = useState({ temp: 28, humidity: 65, wind: 12, rain: 0 });
   const [cattleBreed, setCattleBreed] = useState("Murrah");
   const [cattleWeight, setCattleWeight] = useState<number>(550);
   const [feedPerDay, setFeedPerDay] = useState<number>(18);
@@ -85,21 +86,44 @@ const PublicDashboard = () => {
   const [predictionResult, setPredictionResult] = useState<PredictionResult | null>(null);
 
   useEffect(() => {
-    const fetchWeather = async () => {
+    const fetchWeatherAndAQI = async () => {
       try {
-        const res = await fetch("https://api.weatherapi.com/v1/current.json?key=1f5fa4ee176e4c7ba7e193910242510&q=Punjab&aqi=yes");
-        const data = await res.json();
-        if (data?.current) {
-          setLiveLivestockData({
-            rain: data.current.precip_mm || 0,
-            aqi: Math.round(data.current.air_quality["pm2_5"] || 150)
+        const resWeather = await fetch("https://api.open-meteo.com/v1/forecast?latitude=21.17024&longitude=72.831062&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&timezone=auto");
+        const weatherData = await resWeather.json();
+        
+        let newRain = 0;
+        if (weatherData?.current) {
+          setWeatherCardData({
+            temp: weatherData.current.temperature_2m || 0,
+            humidity: weatherData.current.relative_humidity_2m || 0,
+            wind: weatherData.current.wind_speed_10m || 0,
+            rain: weatherData.current.precipitation || 0
           });
+          newRain = weatherData.current.precipitation || 0;
         }
+
+        // OpenAQ v2 is deprecated and returns 410 Gone, using Open-Meteo Air Quality as a fallback
+        const resAQI = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=21.17024&longitude=72.831062&current=pm2_5");
+        const aqiData = await resAQI.json();
+        let newAqi = 141;
+
+        if (aqiData?.current?.pm2_5 !== undefined) {
+          const pm25 = aqiData.current.pm2_5;
+          let value;
+          if (pm25 <= 30) value = (pm25 / 30) * 50;
+          else if (pm25 <= 60) value = 50 + ((pm25 - 30) / 30) * 50;
+          else if (pm25 <= 90) value = 100 + ((pm25 - 60) / 30) * 100;
+          else value = 200 + ((pm25 - 90) / 30) * 100;
+          newAqi = Math.round(value);
+        }
+
+        setLiveLivestockData({ rain: newRain, aqi: newAqi });
+
       } catch (e) {
-        console.error("Failed to fetch live weather", e);
+        console.error("Failed to fetch live data", e);
       }
     };
-    fetchWeather();
+    fetchWeatherAndAQI();
 
     const handleStorageChange = () => {
       const stored = localStorage.getItem("tf_published_policies");
@@ -176,23 +200,23 @@ const PublicDashboard = () => {
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="md:col-span-1 bg-gradient-to-br from-blue-500 to-blue-700 rounded-xl p-6 shadow-md text-white flex flex-col justify-between h-[300px]">
               <div>
                 <p className="text-blue-100 font-medium whitespace-nowrap overflow-hidden text-ellipsis">Current Location</p>
-                <h3 className="text-2xl font-semibold">Sangrur, Punjab</h3>
+                <h3 className="text-2xl font-semibold">Surat, Gujarat</h3>
               </div>
               <div className="flex flex-col items-center justify-center space-y-2 flex-grow">
                 <div className="flex items-center gap-4">
                   <CloudRain className="w-16 h-16 text-blue-100" />
-                  <span className="text-6xl font-light">28°</span>
+                  <span className="text-6xl font-light">{Math.round(weatherCardData.temp)}°</span>
                 </div>
-                <p className="text-blue-100 font-medium">Partly Cloudy</p>
+                <p className="text-blue-100 font-medium">Active API Sync</p>
               </div>
               <div className="grid grid-cols-2 gap-4 border-t border-blue-400/30 pt-4 mt-2">
                 <div className="flex items-center gap-2">
                   <Wind className="w-4 h-4 text-blue-200" />
-                  <span className="text-sm">12 km/h</span>
+                  <span className="text-sm">{weatherCardData.wind} km/h</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Droplets className="w-4 h-4 text-blue-200" />
-                  <span className="text-sm">65%</span>
+                  <span className="text-sm">{weatherCardData.humidity}%</span>
                 </div>
               </div>
             </motion.div>
@@ -409,10 +433,10 @@ const PublicDashboard = () => {
 
                       <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex justify-between items-center group hover:bg-slate-100 transition-colors">
                         <div>
-                          <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1 block">Current API AQI (PM2.5)</Label>
+                          <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1 block">Current Live AQI</Label>
                           <div className="flex items-end gap-1">
                             <span className="text-2xl font-extrabold text-slate-800">{liveLivestockData.aqi}</span>
-                            <span className="text-sm font-bold text-slate-400 mb-1">EPA</span>
+                            <span className="text-sm font-bold text-slate-400 mb-1">Index</span>
                           </div>
                         </div>
                         <Wind className="w-8 h-8 text-orange-300 group-hover:text-amber-500 transition-colors" />

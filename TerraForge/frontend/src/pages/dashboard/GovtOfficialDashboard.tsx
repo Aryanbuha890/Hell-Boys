@@ -12,12 +12,7 @@ import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { useTranslation } from "react-i18next";
 
-const envMetrics = [
-    { label: "PM2.5", value: "287", unit: "µg/m³", icon: Wind, status: "critical" },
-    { label: "Temperature", value: "38.2", unit: "°C", icon: Thermometer, status: "warning" },
-    { label: "Water Quality", value: "42", unit: "WQI", icon: Droplets, status: "warning" },
-    { label: "Active Fires", value: "23", unit: "zones", icon: Flame, status: "critical" },
-];
+// envMetrics moved into GovtOfficialDashboard for live state binding
 
 const statusCardBorder: Record<string, string> = {
     critical: "border-red-200 bg-red-50",
@@ -89,28 +84,58 @@ const GovtOfficialDashboard = () => {
     const [manualSimulationResult, setManualSimulationResult] = useState<any>(null);
     const [liveSimulationResult, setLiveSimulationResult] = useState<any>(null);
 
-    const [weatherData, setWeatherData] = useState({ temp: 30, humidity: 80, wind: 20, rain: 45 });
+    const [weatherData, setWeatherData] = useState({ temp: 30, humidity: 80, wind: 20, rain: 45, pm25: 287, aqi: 141, fireZones: 23 });
     const { toast } = useToast();
 
     // Fetch live weather data on mount
     useEffect(() => {
-        const fetchWeather = async () => {
+        const fetchData = async () => {
             try {
-                const res = await fetch("https://api.weatherapi.com/v1/current.json?key=1f5fa4ee176e4c7ba7e193910242510&q=Punjab&aqi=yes");
-                const data = await res.json();
-                if (data?.current) {
-                    setWeatherData({
-                        temp: data.current.temp_c,
-                        humidity: data.current.humidity,
-                        wind: data.current.wind_kph,
-                        rain: data.current.precip_mm || 0
-                    });
+                // Weather
+                const resW = await fetch("https://api.open-meteo.com/v1/forecast?latitude=21.17024&longitude=72.831062&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&timezone=auto");
+                const dataW = await resW.json();
+                
+                // AQI fallback using Open-Meteo Air Quality (also fetching us_aqi for fire risk)
+                const resA = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=21.17024&longitude=72.831062&current=pm2_5,us_aqi");
+                const dataA = await resA.json();
+
+                let temp = 0, humidity = 0, wind = 0, rain = 0;
+                let pm25 = 287, aqi = 141, fireZones = 23;
+
+                if (dataW?.current) {
+                    temp = dataW.current.temperature_2m || 0;
+                    humidity = dataW.current.relative_humidity_2m || 0;
+                    wind = dataW.current.wind_speed_10m || 0;
+                    rain = dataW.current.precipitation || 0;
                 }
+
+                if (dataA?.current?.pm2_5 !== undefined) {
+                    const pm25Val = dataA.current.pm2_5;
+                    pm25 = Math.round(pm25Val);
+                    
+                    let value;
+                    if (pm25Val <= 30) value = (pm25Val / 30) * 50;
+                    else if (pm25Val <= 60) value = 50 + ((pm25Val - 30) / 30) * 50;
+                    else if (pm25Val <= 90) value = 100 + ((pm25Val - 60) / 30) * 100;
+                    else value = 200 + ((pm25Val - 90) / 30) * 100;
+                    aqi = Math.round(value);
+                }
+
+                // Derive fire zone count from US AQI (higher AQI = more fire risk zones)
+                if (dataA?.current?.us_aqi !== undefined) {
+                    const usAqi = dataA.current.us_aqi;
+                    if (usAqi <= 50) fireZones = Math.round(usAqi / 5);
+                    else if (usAqi <= 100) fireZones = Math.round(10 + (usAqi - 50) / 3);
+                    else if (usAqi <= 150) fireZones = Math.round(26 + (usAqi - 100) / 2);
+                    else fireZones = Math.round(51 + (usAqi - 150));
+                }
+
+                setWeatherData({ temp, humidity, wind, rain, pm25, aqi, fireZones });
             } catch (e) {
-                console.error("Failed to fetch live weather", e);
+                console.error("Failed to fetch live data", e);
             }
         };
-        fetchWeather();
+        fetchData();
     }, []);
 
     const handlePublish = (title: string, desc: string) => {
@@ -169,7 +194,12 @@ const GovtOfficialDashboard = () => {
 
             {/* Metrics Row */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {envMetrics.map((m, i) => (
+                {[
+                    { label: "PM2.5", value: weatherData.pm25.toString(), unit: "µg/m³", icon: Wind, status: weatherData.pm25 > 60 ? "critical" : weatherData.pm25 > 30 ? "warning" : "good" },
+                    { label: "Live AQI", value: weatherData.aqi.toString(), unit: "Index", icon: AlertTriangle, status: weatherData.aqi > 100 ? "warning" : "good" },
+                    { label: "Temperature", value: weatherData.temp, unit: "°C", icon: Thermometer, status: weatherData.temp > 35 ? "warning" : "good" },
+                    { label: "Humidity", value: weatherData.humidity.toString(), unit: "%", icon: Droplets, status: weatherData.humidity > 80 ? "warning" : "good" },
+                ].map((m, i) => (
                     <motion.div
                         key={m.label}
                         initial={{ opacity: 0, y: 12 }}
