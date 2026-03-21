@@ -21,19 +21,19 @@ const statusCardBorder: Record<string, string> = {
 };
 
 interface MapMarker {
-  id: number;
-  lat: number;
-  lng: number;
-  label: string;
-  type: string;
-  color: string;
-  value: string;
-  aqi?: number;
-  temp?: number;
-  humidity?: number;
-  wind?: number;
-  pm2_5?: number;
-  timestamp?: string;
+    id: number;
+    lat: number;
+    lng: number;
+    label: string;
+    type: string;
+    color: string;
+    value: string;
+    aqi?: number;
+    temp?: number;
+    humidity?: number;
+    wind?: number;
+    pm2_5?: number;
+    timestamp?: string;
 }
 
 const defaultMapMarkers: MapMarker[] = [];
@@ -87,60 +87,60 @@ const LIVE_AI_RECOMMENDATIONS = [
 ];
 
 const MapClickFetcher = ({ setMapMarkers }: { setMapMarkers: React.Dispatch<React.SetStateAction<MapMarker[]>> }) => {
-  useMapEvents({
-    click: async (e) => {
-      const { lat, lng } = e.latlng;
-      try {
-        const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=us_aqi,pm2_5`);
-        const data = await res.json();
-        
-        const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`);
-        const weatherData = await weatherRes.json();
+    useMapEvents({
+        click: async (e) => {
+            const { lat, lng } = e.latlng;
+            try {
+                const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=us_aqi,pm2_5`);
+                const data = await res.json();
 
-        const aqi = data?.current?.us_aqi || 0;
-        const pm2_5 = data?.current?.pm2_5 || 0;
-        const temp = weatherData?.current?.temperature_2m || 0;
-        const humidity = weatherData?.current?.relative_humidity_2m || 0;
-        const wind = weatherData?.current?.wind_speed_10m || 0;
+                const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`);
+                const weatherData = await weatherRes.json();
 
-        let color = "#22c55e"; // green (Safe)
-        let valueStr = `AQI: ${aqi} (Safe)`;
-        let typeStr = "Air Quality";
+                const aqi = data?.current?.us_aqi || 0;
+                const pm2_5 = data?.current?.pm2_5 || 0;
+                const temp = weatherData?.current?.temperature_2m || 0;
+                const humidity = weatherData?.current?.relative_humidity_2m || 0;
+                const wind = weatherData?.current?.wind_speed_10m || 0;
 
-        let updateTimeStr = new Date().toLocaleTimeString();
-        if (weatherData?.current?.time) {
-           const d = new Date(weatherData.current.time + "Z");
-           updateTimeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " " + d.toLocaleDateString();
+                let color = "#22c55e"; // green (Safe)
+                let valueStr = `AQI: ${aqi} (Safe)`;
+                let typeStr = "Air Quality";
+
+                let updateTimeStr = new Date().toLocaleTimeString();
+                if (weatherData?.current?.time) {
+                    const d = new Date(weatherData.current.time + "Z");
+                    updateTimeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " " + d.toLocaleDateString();
+                }
+
+                if (aqi > 150) {
+                    color = "#ef4444"; // red (Critical)
+                    valueStr = `AQI: ${aqi} (Critical Risk)`;
+                    typeStr = "Stubble Fire Alert";
+                } else if (aqi > 80) {
+                    color = "#f97316"; // orange (Warning)
+                    valueStr = `AQI: ${aqi} (Poor)`;
+                    typeStr = "AQI Warning";
+                }
+
+                const newMarker: MapMarker = {
+                    id: 999999, // Custom marker ID
+                    lat,
+                    lng,
+                    label: "Selected Location",
+                    type: typeStr,
+                    color,
+                    value: valueStr,
+                    aqi, temp, humidity, wind, pm2_5, timestamp: updateTimeStr
+                };
+
+                setMapMarkers(prev => [...prev.filter(m => m.id !== 999999), newMarker]);
+            } catch (err) {
+                console.error("Failed to fetch map data APIs for clicked location", err);
+            }
         }
-
-        if (aqi > 150) {
-           color = "#ef4444"; // red (Critical)
-           valueStr = `AQI: ${aqi} (Critical Risk)`;
-           typeStr = "Stubble Fire Alert";
-        } else if (aqi > 80) {
-           color = "#f97316"; // orange (Warning)
-           valueStr = `AQI: ${aqi} (Poor)`;
-           typeStr = "AQI Warning";
-        }
-
-        const newMarker: MapMarker = {
-          id: 999999, // Custom marker ID
-          lat,
-          lng,
-          label: "Selected Location",
-          type: typeStr,
-          color,
-          value: valueStr,
-          aqi, temp, humidity, wind, pm2_5, timestamp: updateTimeStr
-        };
-
-        setMapMarkers(prev => [...prev.filter(m => m.id !== 999999), newMarker]);
-      } catch (err) {
-        console.error("Failed to fetch map data APIs for clicked location", err);
-      }
-    }
-  });
-  return null;
+    });
+    return null;
 };
 
 const GovtOfficialDashboard = () => {
@@ -151,7 +151,7 @@ const GovtOfficialDashboard = () => {
     const [liveSimulationResult, setLiveSimulationResult] = useState<any>(null);
 
     const [weatherData, setWeatherData] = useState({ temp: 30, humidity: 80, wind: 20, rain: 45, pm25: 287, aqi: 141, fireZones: 23 });
-    
+
     // Dynamic Map Markers
     const [mapMarkers, setMapMarkers] = useState<MapMarker[]>(defaultMapMarkers);
     const [fires, setFires] = useState<any[]>([]);
@@ -191,7 +191,7 @@ const GovtOfficialDashboard = () => {
                 // Weather
                 const resW = await fetch("https://api.open-meteo.com/v1/forecast?latitude=21.17024&longitude=72.831062&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&timezone=auto");
                 const dataW = await resW.json();
-                
+
                 // AQI fallback using Open-Meteo Air Quality (also fetching us_aqi for fire risk)
                 const resA = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=21.17024&longitude=72.831062&current=pm2_5,us_aqi");
                 const dataA = await resA.json();
@@ -209,7 +209,7 @@ const GovtOfficialDashboard = () => {
                 if (dataA?.current?.pm2_5 !== undefined) {
                     const pm25Val = dataA.current.pm2_5;
                     pm25 = Math.round(pm25Val);
-                    
+
                     let value;
                     if (pm25Val <= 30) value = (pm25Val / 30) * 50;
                     else if (pm25Val <= 60) value = 50 + ((pm25Val - 30) / 30) * 50;
@@ -240,7 +240,7 @@ const GovtOfficialDashboard = () => {
                     // Fetch Air Quality
                     const aqiRes = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lng}&current=us_aqi,pm2_5`);
                     const aqiData = await aqiRes.json();
-                    
+
                     // Fetch Weather
                     const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`);
                     const weatherData = await weatherRes.json();
@@ -411,7 +411,7 @@ const GovtOfficialDashboard = () => {
                                     </MapContainer>
                                 </div>
                             </div>
-                            
+
                             {/* NASA Fire map block */}
                             <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col">
                                 <div className="p-5 border-b border-slate-200 bg-slate-50/80 rounded-t-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -429,7 +429,7 @@ const GovtOfficialDashboard = () => {
                                             <CircleMarker key={index} center={[fire.latitude, fire.longitude]} radius={6} pathOptions={{ color: 'red', fillColor: '#f97316', fillOpacity: 0.8, weight: 1 }}>
                                                 <Popup>
                                                     <div className="font-sans p-1">
-                                                        <span className="font-bold text-slate-800 flex items-center gap-1"><Flame className="w-4 h-4 text-red-500"/> Fire Detected</span>
+                                                        <span className="font-bold text-slate-800 flex items-center gap-1"><Flame className="w-4 h-4 text-red-500" /> Fire Detected</span>
                                                         <div className="text-xs text-slate-600 mt-2">
                                                             <div><strong>Confidence:</strong> {fire.confidence}%</div>
                                                             <div><strong>Brightness:</strong> {fire.brightness}</div>

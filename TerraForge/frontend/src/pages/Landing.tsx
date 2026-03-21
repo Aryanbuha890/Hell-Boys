@@ -8,6 +8,8 @@ import FeaturesSection from "@/components/landing/FeaturesSection";
 import AboutSection from "@/components/landing/AboutSection";
 import StatsSection from "@/components/landing/StatsSection";
 import Footer from "@/components/landing/Footer";
+import FeedbackSection from "@/components/landing/FeedbackSection";
+import FAQSection from "@/components/landing/FAQSection";
 
 const cascadeSteps = [
   {
@@ -222,6 +224,8 @@ const Landing = () => {
       <AboutSection />
       <StatsSection />
 
+      <FAQSection />
+      <FeedbackSection />
       <Footer />
     </div>
   );
