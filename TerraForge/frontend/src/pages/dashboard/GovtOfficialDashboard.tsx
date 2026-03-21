@@ -11,6 +11,8 @@ import { Activity, Flame, Wind, Droplets, Thermometer, CheckCircle, Brain, Alert
 import { MapContainer, TileLayer, CircleMarker, Circle, Popup, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { useTranslation } from "react-i18next";
+import { generateIntelligenceReport } from "@/components/dashboard/ReportGenerator";
+import { FileDown } from "lucide-react";
 
 // envMetrics moved into GovtOfficialDashboard for live state binding
 
@@ -321,12 +323,57 @@ const GovtOfficialDashboard = () => {
         }, 1500);
     };
 
+    const handleDownloadReport = async () => {
+        const activeSimulation = liveSimulationResult || manualSimulationResult;
+        
+        const reportData = {
+            metrics: weatherData,
+            simulationResult: activeSimulation ? {
+                predictedAqi: activeSimulation.predictedAqi,
+                healthImpact: activeSimulation.healthImpact
+            } : undefined,
+            recommendations: LIVE_AI_RECOMMENDATIONS,
+            title: t("dash_govt_title"),
+            timestamp: new Date().toLocaleString()
+        };
+
+        toast({
+            title: "Generating Report...",
+            description: "Please wait while we prepare your intelligence analysis.",
+        });
+
+        try {
+            await generateIntelligenceReport(reportData);
+            toast({
+                title: "Report Downloaded",
+                description: "The environmental intelligence report is now available.",
+            });
+        } catch (error) {
+            console.error("PDF Generation failed:", error);
+            toast({
+                title: "Report Failed",
+                description: "There was an error generating the PDF.",
+                variant: "destructive"
+            });
+        }
+    };
+
     return (
         <div className="space-y-6 max-w-[1400px] mx-auto">
 
-            <div className="mb-8">
-                <h2 className="text-3xl font-bold tracking-tight text-foreground">{t("dash_govt_title")}</h2>
-                <p className="text-muted-foreground mt-1">{t("dash_govt_subtitle")}</p>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                <div>
+                    <h2 className="text-3xl font-bold tracking-tight text-foreground">{t("dash_govt_title")}</h2>
+                    <p className="text-muted-foreground mt-1">{t("dash_govt_subtitle")}</p>
+                </div>
+                <Button 
+                    onClick={handleDownloadReport}
+                    variant="outline" 
+                    className="flex items-center gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                >
+                    <FileDown className="w-4 h-4" />
+                    Export Intelligence Report
+                </Button>
             </div>
 
             {/* Metrics Row */}
