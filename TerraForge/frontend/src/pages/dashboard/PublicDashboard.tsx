@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Mic, MicOff, AlertTriangle, TrendingUp, TrendingDown, Beef, Wind,
@@ -57,6 +58,18 @@ const dummyPolicies = [
   { id: 2, title: "Livestock Evacuation Plan", desc: "Safe zones identified for cattle in high AQI areas. Transport ready on request.", date: "1h ago" }
 ];
 
+interface PredictionResult {
+  yield: string;
+  insight: string;
+}
+
+interface Policy {
+  id: number;
+  title: string;
+  desc: string;
+  date: string;
+}
+
 const PublicDashboard = () => {
   const { t } = useTranslation();
   const [recording, setRecording] = useState(false);
@@ -69,7 +82,7 @@ const PublicDashboard = () => {
   const [cattleWeight, setCattleWeight] = useState<number>(550);
   const [feedPerDay, setFeedPerDay] = useState<number>(18);
   const [isPredicting, setIsPredicting] = useState(false);
-  const [predictionResult, setPredictionResult] = useState<any>(null);
+  const [predictionResult, setPredictionResult] = useState<PredictionResult | null>(null);
 
   useEffect(() => {
     const fetchWeather = async () => {
@@ -113,13 +126,13 @@ const PublicDashboard = () => {
       setIsPredicting(false);
 
       // Simple mock formula for variation based on inputs
-      let baseYield = cattleBreed === "Murrah" ? 14 : cattleBreed === "Holstein Friesian" ? 22 : cattleBreed === "Sahiwal" ? 12 : 10;
-      let weightMod = (cattleWeight - 500) * 0.01;
-      let feedMod = (feedPerDay - 15) * 0.3;
-      let aqiMod = liveLivestockData.aqi > 200 ? -2.5 : liveLivestockData.aqi > 100 ? -1.0 : 0;
-      let rainMod = liveLivestockData.rain > 50 ? -0.5 : 0;
+      const baseYield = cattleBreed === "Murrah" ? 14 : cattleBreed === "Holstein Friesian" ? 22 : cattleBreed === "Sahiwal" ? 12 : 10;
+      const weightMod = (cattleWeight - 500) * 0.01;
+      const feedMod = (feedPerDay - 15) * 0.3;
+      const aqiMod = liveLivestockData.aqi > 200 ? -2.5 : liveLivestockData.aqi > 100 ? -1.0 : 0;
+      const rainMod = liveLivestockData.rain > 50 ? -0.5 : 0;
 
-      let finalYield = Math.max(0, baseYield + weightMod + feedMod + aqiMod + rainMod).toFixed(1);
+      const finalYield = Math.max(0, baseYield + weightMod + feedMod + aqiMod + rainMod).toFixed(1);
 
       setPredictionResult({
         yield: finalYield,
@@ -208,7 +221,7 @@ const PublicDashboard = () => {
               </h3>
               <div className="space-y-3">
                 {policies.length > 0 ? (
-                  policies.map((pol: any, idx) => (
+                  policies.map((pol: Policy, idx: number) => (
                     <div key={idx} className="bg-card border border-border border-l-4 border-l-blue-500 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
                       <h4 className="text-sm font-bold text-foreground">{pol.title}</h4>
                       <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">{pol.desc}</p>
