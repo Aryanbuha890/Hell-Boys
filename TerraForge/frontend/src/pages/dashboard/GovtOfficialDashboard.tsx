@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { Activity, Flame, Wind, Droplets, Thermometer, CheckCircle, Brain, AlertTriangle, Loader2, Map as MapIcon, CloudRain } from "lucide-react";
-import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, CircleMarker, Circle, Popup, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { useTranslation } from "react-i18next";
 
@@ -28,16 +28,15 @@ interface MapMarker {
   type: string;
   color: string;
   value: string;
+  aqi?: number;
+  temp?: number;
+  humidity?: number;
+  wind?: number;
+  pm2_5?: number;
+  timestamp?: string;
 }
 
-const defaultMapMarkers: MapMarker[] = [
-    { id: 1, lat: 30.73, lng: 76.78, label: "Ludhiana", type: "AQI", value: "Loading...", color: "#f97316" },
-    { id: 2, lat: 30.35, lng: 76.46, label: "Patiala", type: "AQI", value: "Loading...", color: "#64748b" },
-    { id: 3, lat: 31.32, lng: 75.57, label: "Jalandhar", type: "AQI", value: "Loading...", color: "#06b6d4" },
-    { id: 4, lat: 29.95, lng: 76.88, label: "Karnal", type: "AQI", value: "Loading...", color: "#22c55e" },
-    { id: 5, lat: 30.04, lng: 75.33, label: "Mansa", type: "AQI", value: "Loading...", color: "#8b5cf6" },
-    { id: 6, lat: 31.63, lng: 74.87, label: "Amritsar", type: "AQI", value: "Loading...", color: "#f97316" },
-];
+const defaultMapMarkers: MapMarker[] = [];
 
 const MANUAL_AI_RECOMMENDATIONS = [
     {
@@ -87,6 +86,63 @@ const LIVE_AI_RECOMMENDATIONS = [
     }
 ];
 
+const MapClickFetcher = ({ setMapMarkers }: { setMapMarkers: React.Dispatch<React.SetStateAction<MapMarker[]>> }) => {
+  useMapEvents({
+    click: async (e) => {
+      const { lat, lng } = e.latlng;
+      try {
+        const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=us_aqi,pm2_5`);
+        const data = await res.json();
+        
+        const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`);
+        const weatherData = await weatherRes.json();
+
+        const aqi = data?.current?.us_aqi || 0;
+        const pm2_5 = data?.current?.pm2_5 || 0;
+        const temp = weatherData?.current?.temperature_2m || 0;
+        const humidity = weatherData?.current?.relative_humidity_2m || 0;
+        const wind = weatherData?.current?.wind_speed_10m || 0;
+
+        let color = "#22c55e"; // green (Safe)
+        let valueStr = `AQI: ${aqi} (Safe)`;
+        let typeStr = "Air Quality";
+
+        let updateTimeStr = new Date().toLocaleTimeString();
+        if (weatherData?.current?.time) {
+           const d = new Date(weatherData.current.time + "Z");
+           updateTimeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " " + d.toLocaleDateString();
+        }
+
+        if (aqi > 150) {
+           color = "#ef4444"; // red (Critical)
+           valueStr = `AQI: ${aqi} (Critical Risk)`;
+           typeStr = "Stubble Fire Alert";
+        } else if (aqi > 80) {
+           color = "#f97316"; // orange (Warning)
+           valueStr = `AQI: ${aqi} (Poor)`;
+           typeStr = "AQI Warning";
+        }
+
+        const newMarker: MapMarker = {
+          id: 999999, // Custom marker ID
+          lat,
+          lng,
+          label: "Selected Location",
+          type: typeStr,
+          color,
+          value: valueStr,
+          aqi, temp, humidity, wind, pm2_5, timestamp: updateTimeStr
+        };
+
+        setMapMarkers(prev => [...prev.filter(m => m.id !== 999999), newMarker]);
+      } catch (err) {
+        console.error("Failed to fetch map data APIs for clicked location", err);
+      }
+    }
+  });
+  return null;
+};
+
 const GovtOfficialDashboard = () => {
     const { t } = useTranslation();
     const [isSimulatingManual, setIsSimulatingManual] = useState(false);
@@ -98,7 +154,35 @@ const GovtOfficialDashboard = () => {
     
     // Dynamic Map Markers
     const [mapMarkers, setMapMarkers] = useState<MapMarker[]>(defaultMapMarkers);
+    const [fires, setFires] = useState<any[]>([]);
     const { toast } = useToast();
+
+    useEffect(() => {
+        fetch("https://firms.modaps.eosdis.nasa.gov/api/area/csv/2d62e2cda7435646092074362b11e06a/VIIRS_SNPP_NRT/68,6,98,37/1")
+            .then(res => res.text())
+            .then(text => {
+                const lines = text.trim().split('\n');
+                if (lines.length > 1) {
+                    const headers = lines[0].split(',');
+                    const parsedFires = lines.slice(1).map(line => {
+                        const values = line.split(',');
+                        const fireObj: any = {};
+                        headers.forEach((header, index) => {
+                            fireObj[header.trim()] = values[index];
+                        });
+                        return {
+                            latitude: parseFloat(fireObj.latitude),
+                            longitude: parseFloat(fireObj.longitude),
+                            confidence: fireObj.confidence === 'h' ? 'High' : (fireObj.confidence === 'n' ? 'Nominal' : 'Low'),
+                            brightness: fireObj.bright_ti4 || fireObj.brightness,
+                            frp: fireObj.frp
+                        };
+                    }).filter(f => !isNaN(f.latitude) && !isNaN(f.longitude));
+                    setFires(parsedFires);
+                }
+            })
+            .catch(err => console.error("Error fetching fire data:", err));
+    }, []);
 
     // Fetch live weather data on mount
     useEffect(() => {
@@ -153,13 +237,23 @@ const GovtOfficialDashboard = () => {
         const fetchMapData = async () => {
             try {
                 const updatedMarkers = await Promise.all(defaultMapMarkers.map(async (loc) => {
-                    const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lng}&current=us_aqi`);
-                    const data = await res.json();
-                    const aqi = data?.current?.us_aqi || 0;
+                    // Fetch Air Quality
+                    const aqiRes = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lng}&current=us_aqi,pm2_5`);
+                    const aqiData = await aqiRes.json();
                     
+                    // Fetch Weather
+                    const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`);
+                    const weatherData = await weatherRes.json();
+
+                    const aqi = aqiData?.current?.us_aqi || 0;
+                    const pm2_5 = aqiData?.current?.pm2_5 || 0;
+                    const temp = weatherData?.current?.temperature_2m || 0;
+                    const humidity = weatherData?.current?.relative_humidity_2m || 0;
+                    const wind = weatherData?.current?.wind_speed_10m || 0;
+
                     let color = "#22c55e"; // green
                     let valueStr = `${aqi} (Good)`;
-                    
+
                     if (aqi > 150) {
                         color = "#ef4444"; // red
                         valueStr = `${aqi} (Severe)`;
@@ -170,8 +264,8 @@ const GovtOfficialDashboard = () => {
                         valueStr = loc.value;
                         color = loc.color;
                     }
-                    
-                    return { ...loc, color, value: valueStr };
+
+                    return { ...loc, color, value: valueStr, aqi, temp, humidity, wind, pm2_5 };
                 }));
                 setMapMarkers(updatedMarkers);
             } catch (e) {
@@ -268,39 +362,85 @@ const GovtOfficialDashboard = () => {
                     {/* LIVE DASHBOARD TAB (Map + Live AI Generator) */}
                     <TabsContent value="dashboard" className="focus:outline-none space-y-6">
 
-                        {/* Map Block */}
-                        <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col">
-                            <div className="p-5 border-b border-slate-200 bg-slate-50/80 rounded-t-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                                <div>
-                                    <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                        <MapIcon className="w-5 h-5 text-indigo-600" /> Live Data Geolocation Map
-                                    </h3>
-                                    <p className="text-sm text-slate-500 mt-1">Multi-layered geographic monitoring of critical environmental and administrative sectors.</p>
+                        {/* Maps Row */}
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            {/* Map Block */}
+                            <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col">
+                                <div className="p-5 border-b border-slate-200 bg-slate-50/80 rounded-t-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                    <div>
+                                        <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                            <MapIcon className="w-5 h-5 text-indigo-600" /> Live Data Geolocation Map
+                                        </h3>
+                                        <p className="text-sm text-slate-500 mt-1">Multi-layered geographic monitoring of critical environmental and administrative sectors.</p>
+                                    </div>
+                                    <div className="flex bg-white px-3 py-2 rounded-lg border border-slate-200 shadow-sm gap-4 flex-wrap justify-end">
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#f97316]"></div><span className="text-xs font-bold text-slate-700">AQI</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#64748b]"></div><span className="text-xs font-bold text-slate-700">CO2</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#06b6d4]"></div><span className="text-xs font-bold text-slate-700">Water</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#22c55e]"></div><span className="text-xs font-bold text-slate-700">Agriculture</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#8b5cf6]"></div><span className="text-xs font-bold text-slate-700">Cattle</span></div>
+                                    </div>
                                 </div>
-                                <div className="flex bg-white px-3 py-2 rounded-lg border border-slate-200 shadow-sm gap-4 flex-wrap justify-end">
-                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#f97316]"></div><span className="text-xs font-bold text-slate-700">AQI</span></div>
-                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#64748b]"></div><span className="text-xs font-bold text-slate-700">CO2</span></div>
-                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#06b6d4]"></div><span className="text-xs font-bold text-slate-700">Water</span></div>
-                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#22c55e]"></div><span className="text-xs font-bold text-slate-700">Agriculture</span></div>
-                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#8b5cf6]"></div><span className="text-xs font-bold text-slate-700">Cattle</span></div>
+                                <div style={{ height: 600 }} className="relative z-10 w-full overflow-hidden rounded-b-xl">
+                                    <MapContainer center={[21.1702, 72.8311]} zoom={10} style={{ height: "100%", width: "100%" }} attributionControl={false}>
+                                        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                                        <MapClickFetcher setMapMarkers={setMapMarkers} />
+                                        {mapMarkers.map((m) => (
+                                            <React.Fragment key={m.id}>
+                                                <Circle center={[m.lat, m.lng]} radius={15000} pathOptions={{ color: m.color, fillColor: m.color, fillOpacity: 0.2, weight: 1 }} />
+                                                <CircleMarker center={[m.lat, m.lng]} radius={8}
+                                                    pathOptions={{ color: m.color, fillColor: m.color, fillOpacity: 0.9, weight: 2 }}>
+                                                    <Popup className="font-sans">
+                                                        <div className="flex flex-col gap-1.5 min-w-[180px]">
+                                                            <span className="text-sm font-bold text-slate-800 border-b pb-1">{m.label}</span>
+                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded text-white uppercase tracking-wider w-fit mt-1" style={{ backgroundColor: m.color }}>{m.type}</span>
+                                                            <div className="flex flex-col gap-1 mt-2 text-xs text-slate-700">
+                                                                {m.timestamp && <div className="flex justify-between text-[10px] text-slate-400 mb-1 border-b pb-1"><span>Last Updated:</span> <span className="font-semibold">{m.timestamp}</span></div>}
+                                                                {m.aqi !== undefined && <div className="flex justify-between"><span>AQI:</span> <span className="font-semibold">{m.aqi}</span></div>}
+                                                                {m.pm2_5 !== undefined && <div className="flex justify-between"><span>PM2.5:</span> <span className="font-semibold">{m.pm2_5} µg/m³</span></div>}
+                                                                {m.temp !== undefined && <div className="flex justify-between"><span>Temp:</span> <span className="font-semibold">{m.temp} °C</span></div>}
+                                                                {m.humidity !== undefined && <div className="flex justify-between"><span>Humidity:</span> <span className="font-semibold">{m.humidity}%</span></div>}
+                                                                {m.wind !== undefined && <div className="flex justify-between"><span>Wind:</span> <span className="font-semibold">{m.wind} km/h</span></div>}
+                                                            </div>
+                                                            <span className="text-sm font-semibold text-slate-600 mt-2 border-t pt-1">{m.value}</span>
+                                                        </div>
+                                                    </Popup>
+                                                </CircleMarker>
+                                            </React.Fragment>
+                                        ))}
+                                    </MapContainer>
                                 </div>
                             </div>
-                            <div style={{ height: 600 }} className="relative z-10 w-full overflow-hidden rounded-b-xl">
-                                <MapContainer center={[30.6, 76.0]} zoom={8} style={{ height: "100%", width: "100%" }} attributionControl={false}>
-                                    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                                    {mapMarkers.map((m) => (
-                                        <CircleMarker key={m.id} center={[m.lat, m.lng]} radius={16}
-                                            pathOptions={{ color: m.color, fillColor: m.color, fillOpacity: 0.85, weight: 3 }}>
-                                            <Popup className="font-sans">
-                                                <div className="flex flex-col gap-1.5 min-w-[150px]">
-                                                    <span className="text-sm font-bold text-slate-800 border-b pb-1">{m.label}</span>
-                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded text-white uppercase tracking-wider w-fit mt-1" style={{ backgroundColor: m.color }}>{m.type}</span>
-                                                    <span className="text-sm font-semibold text-slate-600 mt-1">{m.value}</span>
-                                                </div>
-                                            </Popup>
-                                        </CircleMarker>
-                                    ))}
-                                </MapContainer>
+                            
+                            {/* NASA Fire map block */}
+                            <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col">
+                                <div className="p-5 border-b border-slate-200 bg-slate-50/80 rounded-t-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                    <div>
+                                        <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                            <Flame className="w-5 h-5 text-red-600" /> Active Fire Monitoring Map
+                                        </h3>
+                                        <p className="text-sm text-slate-500 mt-1">Live fire detection data via NASA FIRMS API.</p>
+                                    </div>
+                                </div>
+                                <div style={{ height: 600 }} className="relative z-10 w-full overflow-hidden rounded-b-xl">
+                                    <MapContainer center={[22.5, 78.9]} zoom={5} style={{ height: "100%", width: "100%" }} attributionControl={false}>
+                                        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                                        {fires.map((fire: any, index: number) => (
+                                            <CircleMarker key={index} center={[fire.latitude, fire.longitude]} radius={6} pathOptions={{ color: 'red', fillColor: '#f97316', fillOpacity: 0.8, weight: 1 }}>
+                                                <Popup>
+                                                    <div className="font-sans p-1">
+                                                        <span className="font-bold text-slate-800 flex items-center gap-1"><Flame className="w-4 h-4 text-red-500"/> Fire Detected</span>
+                                                        <div className="text-xs text-slate-600 mt-2">
+                                                            <div><strong>Confidence:</strong> {fire.confidence}%</div>
+                                                            <div><strong>Brightness:</strong> {fire.brightness}</div>
+                                                            <div><strong>FRP:</strong> {fire.frp}</div>
+                                                        </div>
+                                                    </div>
+                                                </Popup>
+                                            </CircleMarker>
+                                        ))}
+                                    </MapContainer>
+                                </div>
                             </div>
                         </div>
 

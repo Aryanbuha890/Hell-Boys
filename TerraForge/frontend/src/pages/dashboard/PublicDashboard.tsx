@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, CircleMarker, Circle, Popup, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import {
   Mic, MicOff, AlertTriangle, TrendingUp, TrendingDown, Beef, Wind,
@@ -25,14 +25,15 @@ interface MapMarker {
   type: string;
   color: string;
   value: string;
+  aqi?: number;
+  temp?: number;
+  humidity?: number;
+  wind?: number;
+  pm2_5?: number;
+  timestamp?: string;
 }
 
-const defaultPublicMapMarkers: MapMarker[] = [
-  { id: 1, lat: 30.23, lng: 75.8, label: "Sangrur Field 1", type: "Stubble Fire", color: "#ef4444", value: "Loading..." },
-  { id: 2, lat: 30.26, lng: 75.85, label: "Sangrur Field 2", type: "Stubble Fire", color: "#ef4444", value: "Loading..." },
-  { id: 3, lat: 30.15, lng: 75.7, label: "Mandi Area", type: "Air Quality", color: "#f97316", value: "Loading..." },
-  { id: 4, lat: 30.3, lng: 75.9, label: "Livestock Zone", type: "Safe Temp", color: "#22c55e", value: "Loading..." },
-];
+const defaultPublicMapMarkers: MapMarker[] = [];
 
 const farmerAlerts = [
   { severity: "critical", text: "AQI exceeds 400 in Sangrur — respiratory advisory issued", time: "12 min ago" },
@@ -88,6 +89,63 @@ interface Policy {
   desc: string;
   date: string;
 }
+
+const MapClickFetcher = ({ setMapMarkers }: { setMapMarkers: React.Dispatch<React.SetStateAction<MapMarker[]>> }) => {
+  useMapEvents({
+    click: async (e) => {
+      const { lat, lng } = e.latlng;
+      try {
+        const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=us_aqi,pm2_5`);
+        const data = await res.json();
+        
+        const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`);
+        const weatherData = await weatherRes.json();
+
+        const aqi = data?.current?.us_aqi || 0;
+        const pm2_5 = data?.current?.pm2_5 || 0;
+        const temp = weatherData?.current?.temperature_2m || 0;
+        const humidity = weatherData?.current?.relative_humidity_2m || 0;
+        const wind = weatherData?.current?.wind_speed_10m || 0;
+
+        let color = "#22c55e"; // green (Safe)
+        let valueStr = `AQI: ${aqi} (Safe)`;
+        let typeStr = "Air Quality";
+
+        let updateTimeStr = new Date().toLocaleTimeString();
+        if (weatherData?.current?.time) {
+           const d = new Date(weatherData.current.time + "Z"); // OpenMeteo returns time in UTC or local depending on params, but usually timezone=GMT. We append Z to ensure it parses as UTC correctly if it's returning GMT time. Alternatively just keep localized. Let's make a readable date format.
+           updateTimeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " " + d.toLocaleDateString();
+        }
+
+        if (aqi > 150) {
+           color = "#ef4444"; // red (Critical)
+           valueStr = `AQI: ${aqi} (Critical Risk)`;
+           typeStr = "Stubble Fire Alert";
+        } else if (aqi > 80) {
+           color = "#f97316"; // orange (Warning)
+           valueStr = `AQI: ${aqi} (Poor)`;
+           typeStr = "AQI Warning";
+        }
+
+        const newMarker: MapMarker = {
+          id: 999999, // Custom marker ID
+          lat,
+          lng,
+          label: "Selected Location",
+          type: typeStr,
+          color,
+          value: valueStr,
+          aqi, temp, humidity, wind, pm2_5, timestamp: updateTimeStr
+        };
+
+        setMapMarkers(prev => [...prev.filter(m => m.id !== 999999), newMarker]);
+      } catch (err) {
+        console.error("Failed to fetch map data APIs for clicked location", err);
+      }
+    }
+  });
+  return null;
+};
 
 const PublicDashboard = () => {
   const { t } = useTranslation();
@@ -152,12 +210,20 @@ const PublicDashboard = () => {
         const updatedMarkers = await Promise.all(defaultPublicMapMarkers.map(async (loc) => {
           const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lng}&current=us_aqi,pm2_5`);
           const data = await res.json();
-          const aqi = data?.current?.us_aqi || 0;
           
+          const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`);
+          const weatherData = await weatherRes.json();
+
+          const aqi = data?.current?.us_aqi || 0;
+          const pm2_5 = data?.current?.pm2_5 || 0;
+          const temp = weatherData?.current?.temperature_2m || 0;
+          const humidity = weatherData?.current?.relative_humidity_2m || 0;
+          const wind = weatherData?.current?.wind_speed_10m || 0;
+
           let color = "#22c55e"; // green (Safe)
           let valueStr = `AQI: ${aqi} (Safe)`;
           let typeStr = "Air Quality";
-          
+
           if (aqi > 150) {
              color = "#ef4444"; // red (Critical)
              valueStr = `AQI: ${aqi} (Critical Risk)`;
@@ -172,8 +238,8 @@ const PublicDashboard = () => {
              typeStr = loc.type;
              color = loc.color;
           }
-          
-          return { ...loc, type: typeStr, color, value: valueStr };
+
+          return { ...loc, type: typeStr, color, value: valueStr, aqi, temp, humidity, wind, pm2_5 };
         }));
         setMapMarkers(updatedMarkers);
       } catch (e) {
@@ -280,19 +346,31 @@ const PublicDashboard = () => {
 
             <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }} className="md:col-span-2 bg-card border border-border rounded-xl shadow-sm relative overflow-hidden h-[300px] flex items-center justify-center group flex-col">
               <div className="absolute inset-0 z-10 w-full h-full">
-                <MapContainer center={[30.23, 75.8]} zoom={10} style={{ height: '100%', width: '100%' }} attributionControl={false}>
+                <MapContainer center={[21.1702, 72.8311]} zoom={11} style={{ height: '100%', width: '100%' }} attributionControl={false}>
                   <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <MapClickFetcher setMapMarkers={setMapMarkers} />
                   {mapMarkers.map((m) => (
-                      <CircleMarker key={m.id} center={[m.lat, m.lng]} radius={12}
-                          pathOptions={{ color: m.color, fillColor: m.color, fillOpacity: 0.7, weight: 2 }}>
-                          <Popup className="font-sans">
-                              <div className="flex flex-col gap-1 min-w-[120px]">
-                                  <span className="text-sm font-bold text-slate-800 border-b pb-1">{m.label}</span>
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded text-white uppercase tracking-wider w-fit mt-1" style={{ backgroundColor: m.color }}>{m.type}</span>
-                                  <span className="text-xs font-semibold text-slate-600 mt-1">{m.value}</span>
-                              </div>
-                          </Popup>
-                      </CircleMarker>
+                      <React.Fragment key={m.id}>
+                          <Circle center={[m.lat, m.lng]} radius={15000} pathOptions={{ color: m.color, fillColor: m.color, fillOpacity: 0.2, weight: 1 }} />
+                          <CircleMarker center={[m.lat, m.lng]} radius={12}
+                              pathOptions={{ color: m.color, fillColor: m.color, fillOpacity: 0.7, weight: 2 }}>
+                              <Popup className="font-sans">
+                                  <div className="flex flex-col gap-1 min-w-[180px]">
+                                      <span className="text-sm font-bold text-slate-800 border-b pb-1">{m.label}</span>
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded text-white uppercase tracking-wider w-fit mt-1" style={{ backgroundColor: m.color }}>{m.type}</span>
+                                      <div className="flex flex-col gap-1 mt-2 text-xs text-slate-700">
+                                          {m.timestamp && <div className="flex justify-between text-[10px] text-slate-400 mb-1 border-b pb-1"><span>Last Updated:</span> <span className="font-semibold">{m.timestamp}</span></div>}
+                                          {m.aqi !== undefined && <div className="flex justify-between"><span>AQI:</span> <span className="font-semibold">{m.aqi}</span></div>}
+                                          {m.pm2_5 !== undefined && <div className="flex justify-between"><span>PM2.5:</span> <span className="font-semibold">{m.pm2_5} µg/m³</span></div>}
+                                          {m.temp !== undefined && <div className="flex justify-between"><span>Temp:</span> <span className="font-semibold">{m.temp} °C</span></div>}
+                                          {m.humidity !== undefined && <div className="flex justify-between"><span>Humidity:</span> <span className="font-semibold">{m.humidity}%</span></div>}
+                                          {m.wind !== undefined && <div className="flex justify-between"><span>Wind:</span> <span className="font-semibold">{m.wind} km/h</span></div>}
+                                      </div>
+                                      <span className="text-xs font-semibold text-slate-600 mt-2 border-t pt-1">{m.value}</span>
+                                  </div>
+                              </Popup>
+                          </CircleMarker>
+                      </React.Fragment>
                   ))}
                 </MapContainer>
               </div>
