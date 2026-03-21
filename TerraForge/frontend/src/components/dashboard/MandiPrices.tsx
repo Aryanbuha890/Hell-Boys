@@ -56,6 +56,9 @@ interface ProcessedCrop {
   aiForecast: string;
   date?: string;
   isApiData: boolean;
+  market?: string;
+  district?: string;
+  state?: string;
 }
 
 export default function MandiPrices() {
@@ -100,51 +103,85 @@ export default function MandiPrices() {
     setSelectedCrop(null);
   };
 
-  // Fetch API data when state + district are both selected
+  // Fetch API data — broad fetch on mount, specific fetch only when Mandi is selected
   useEffect(() => {
-    if (!stateFilter || !districtFilter) return;
-
     async function loadData() {
+      // Logic: Only fetch if NO filters are set (initial load) OR if the Market is selected (specific load)
+      // This prevents the "all crops" flicker when the user is just midway through selection.
+      const isInitial = !stateFilter && !districtFilter && !marketFilter;
+      const isMarketSelected = !!marketFilter;
+
+      if (!isInitial && !isMarketSelected) {
+        // If they've picked state/district, we just ensure markets are listed from static data
+        if (stateFilter && districtFilter) {
+          const staticMkts = getMarketsForDistrict(stateFilter, districtFilter);
+          setAvailableMarkets(staticMkts);
+        }
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
 
-      const res = await fetchLiveMandiPrices(stateFilter, districtFilter);
-      if (res.records && res.records.length > 0) {
-        setApiData(res.records);
-        // Merge API-discovered markets with static markets
-        const staticMkts = getMarketsForDistrict(stateFilter, districtFilter);
-        const apiMarkets = Array.from(new Set(res.records.map(r => r.market))).sort();
-        const allMarkets = Array.from(new Set([...staticMkts, ...apiMarkets])).sort();
-        setAvailableMarkets(allMarkets.length > 0 ? allMarkets : staticMkts);
-      } else {
-        setApiData([]);
-        const staticMkts = getMarketsForDistrict(stateFilter, districtFilter);
-        setAvailableMarkets(staticMkts);
+      try {
+        const res = await fetchLiveMandiPrices(
+          stateFilter || undefined, 
+          districtFilter || undefined,
+          marketFilter || undefined
+        );
+
+        if (res.records && res.records.length > 0) {
+          setApiData(res.records);
+          // If we have state/district, ensure available markets are updated
+          if (stateFilter && districtFilter) {
+            const staticMkts = getMarketsForDistrict(stateFilter, districtFilter);
+            const apiMarkets = Array.from(new Set(res.records.map(r => r.market))).sort();
+            const allMarkets = Array.from(new Set([...staticMkts, ...apiMarkets])).sort();
+            setAvailableMarkets(allMarkets.length > 0 ? allMarkets : staticMkts);
+          }
+        } else {
+          // If a specific market was chosen but returned nothing, show empty
+          if (marketFilter) {
+            setApiData([]);
+          } 
+          // If broad fetch failed, we keep whatever we had or set empty
+          else if (isInitial) {
+            setApiData([]);
+          }
+        }
+      } catch (err) {
+        console.error("Fetch error:", err);
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     }
     loadData();
-  }, [stateFilter, districtFilter]);
+  }, [stateFilter, districtFilter, marketFilter]);
 
   // Process mapping API data -> UI cards
   const cropsToShow = useMemo<ProcessedCrop[]>(() => {
-    // If user hasn't finished selecting the full location, show sample data to keep the UI populated.
-    if (!stateFilter || !districtFilter || !marketFilter || isLoading) {
-      return MOCK_CROPS.map(c => ({ ...c, trend: c.trend as "up" | "down" | "stable", isApiData: false }));
-    }
+    if (isLoading) return [];
 
-    // If API returned absolutely no data for this district, trigger empty state
+    // If API returned no data
     if (apiData.length === 0) {
-       return [];
+       // Only show empty state if all filters are set
+       if (stateFilter && districtFilter && marketFilter) {
+         return [];
+       }
+       // Fallback to mock if broad fetch failed or is still pending
+       return MOCK_CROPS.map(c => ({ ...c, trend: c.trend as "up" | "down" | "stable", isApiData: false }));
     }
 
-    // Process distinct commodities from API filtered by market
+    // Process distinct commodities from API
     const uniqueCommodities = new Map<string, AGMARKNETRecord>();
-    const filterKeyword = marketFilter.split(" ")[0];
+    const filterKeyword = marketFilter ? marketFilter.split(" ")[0].toLowerCase() : "";
 
     apiData.forEach(r => {
-      if (!uniqueCommodities.has(r.commodity) && r.market.includes(filterKeyword)) {
-        uniqueCommodities.set(r.commodity, r);
+      // If commodity not yet added AND (no market filter OR market matches)
+      if (!uniqueCommodities.has(r.commodity)) {
+        if (!filterKeyword || r.market.toLowerCase().includes(filterKeyword)) {
+          uniqueCommodities.set(r.commodity, r);
+        }
       }
     });
 
@@ -154,27 +191,28 @@ export default function MandiPrices() {
       const modal = parseInt(r.modal_price) || Math.round((min + max) / 2);
       
       const icon = getCropEmoji(r.commodity);
-      const trendSeed = min % 3;
-      const trend = trendSeed === 0 ? "stable" : trendSeed === 1 ? "up" : "down";
-      const aiForecast = trend === "stable" ? "0.0% (Stable)" : trend === "up" ? "+1.8% (Upward trend)" : "-1.2% (Slight drop)";
-
+      
       return {
         id: r.commodity + i,
         name: r.commodity,
         subName: r.variety || r.commodity,
         icon,
         min, modal, max,
-        trend,
-        aiForecast,
+        trend: "stable",
+        aiForecast: "",
         date: r.arrival_date,
-        isApiData: true
+        isApiData: true,
+        market: r.market,
+        district: r.district,
+        state: r.state
       };
     });
 
-    if (parsed.length === 0) {
-      return []; // All filters are set, but no crops found for this specific market -> Empty state
+    // If no market is selected, limit to 10 crops for a cleaner home view
+    if (!marketFilter) {
+       return parsed.slice(0, 10);
     }
-    
+
     return parsed;
   }, [apiData, stateFilter, districtFilter, marketFilter, isLoading]);
 
@@ -318,7 +356,7 @@ export default function MandiPrices() {
 
                     <motion.div 
                        animate={{ x: ["0%", "-50%"] }}
-                       transition={{ repeat: Infinity, ease: "linear", duration: 30 }}
+                       transition={{ repeat: Infinity, ease: "linear", duration: 55 }}
                        className="flex gap-4 w-max px-1"
                     >
                       {carouselItems.map((crop, idx) => (
@@ -328,50 +366,25 @@ export default function MandiPrices() {
                           className="bg-white border-[1.5px] border-[#22c55e] rounded-xl p-5 w-[320px] h-[160px] flex flex-col justify-between shadow-sm cursor-pointer hover:shadow-md transition-shadow group relative overflow-visible"
                         >
                           {/* Floating Predictive AI badge */}
-                          <div className="absolute top-4 right-4 bg-emerald-50 text-emerald-600 text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1.5 shadow-sm">
-                             <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
-                             Predictive AI
-                          </div>
 
-                          <div className="flex justify-between items-start pt-1">
-                            <div className="flex flex-col">
+                          <div className="flex justify-between items-start pt-1 gap-3">
+                            <div className="flex flex-col min-w-0">
                               <span className="text-4xl mb-2 filter drop-shadow-sm group-hover:-translate-y-1 transition-transform origin-left">{crop.icon}</span>
-                              <span className="font-extrabold text-[#1f2937] text-base">{translateCropName(crop.name, language)}</span>
-                              <span className="text-[11px] text-slate-500">{crop.subName !== crop.name ? crop.subName : ''}</span>
+                              <span className="font-extrabold text-[#1f2937] text-sm sm:text-base whitespace-nowrap overflow-hidden text-ellipsis">{translateCropName(crop.name, language)}</span>
+                              <span className="text-[11px] text-slate-500 font-medium truncate">{crop.market ? translateMarketName(crop.market, language) : (crop.subName !== crop.name ? crop.subName : '')}</span>
                             </div>
-                            <div className="text-right mt-12 pr-1">
-                              <span className="font-extrabold text-2xl text-[#166534]">₹ {crop.max.toLocaleString()}</span>
-                              <span className="block text-[10px] text-slate-400 font-semibold tracking-wide">per Quintal</span>
+                            <div className="flex flex-col items-end mt-10 shrink-0">
+                              <div className="flex items-center gap-1 text-[#166534]">
+                                <span className="text-sm font-bold">₹</span>
+                                <span className="text-xl sm:text-2xl font-black tracking-tight">{crop.max.toLocaleString()}</span>
+                              </div>
+                              <span className="text-[10px] text-slate-400 font-semibold tracking-wide whitespace-nowrap">per Quintal</span>
                             </div>
-                          </div>
-
-                          <div className={`mt-auto p-2 rounded-lg text-xs font-bold flex items-center gap-2 border ${
-                            crop.trend === 'up' ? 'bg-green-50/50 text-green-700 border-green-100' : 
-                            crop.trend === 'down' ? 'bg-red-50/50 text-red-700 border-red-100' : 
-                            'bg-slate-50 text-slate-700 border-slate-100'
-                          }`}>
-                             <span className="text-slate-500 font-semibold opacity-80">AI Forecast:</span>
-                             <span className="flex items-center gap-1">
-                               {crop.trend === 'up' ? <TrendingUp className="w-3.5 h-3.5" /> : 
-                                crop.trend === 'down' ? <TrendingDown className="w-3.5 h-3.5" /> : 
-                                <Minus className="w-3.5 h-3.5" />}
-                               {crop.aiForecast}
-                             </span>
                           </div>
                         </div>
                       ))}
                     </motion.div>
                     
-                    {/* Scroll track indicator below carousel */}
-                    <div className="w-full mt-6 flex justify-center px-4">
-                       <div className="w-[80%] max-w-2xl h-1.5 bg-slate-200/80 rounded-full relative overflow-hidden">
-                           <motion.div 
-                              animate={{ x: ["0%", "100%", "0%"] }}
-                              transition={{ repeat: Infinity, ease: "linear", duration: 15 }}
-                              className="absolute top-0 left-0 w-1/4 h-full bg-slate-400 rounded-full"
-                           />
-                       </div>
-                    </div>
                   </div>
 
                   {/* Crop Grid */}
@@ -421,7 +434,9 @@ export default function MandiPrices() {
                    <div>
                      <h2 className="text-2xl font-bold text-slate-800 leading-tight">{translateCropName(selectedCrop.name, language)}</h2>
                      <p className="text-sm text-slate-500 flex items-center gap-1.5 mt-0.5">
-                       <MapPin className="w-3.5 h-3.5" /> {selectedCrop.isApiData ? `${translateMarketName(marketFilter, language)} (${translateStateName(stateFilter, language)})` : "Sample Data"}
+                       <MapPin className="w-3.5 h-3.5" /> {selectedCrop.isApiData 
+                          ? `${translateMarketName(selectedCrop.market || '', language)} (${translateDistrictName(selectedCrop.district || '', language)})` 
+                          : "Sample Data"}
                      </p>
                    </div>
                  </div>
@@ -493,7 +508,7 @@ export default function MandiPrices() {
                    {t('priceDate', language)}: {selectedCrop.date ? selectedCrop.date : new Date().toLocaleDateString('en-GB')}
                  </div>
                  <div>
-                   {t('source', language)}: <span className="text-slate-500">AGMARKNET & ML Forecast Models {selectedCrop.isApiData ? "(Live API)" : ""}</span>
+                   {t('source', language)}: <span className="text-slate-500">Government of India (AGMARKNET) {selectedCrop.isApiData ? "(Live API)" : ""}</span>
                  </div>
                </div>
             </motion.div>
