@@ -142,17 +142,32 @@ const PublicDashboard = () => {
   };
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto pb-12">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight text-foreground">{t("dash_title")}</h2>
-        <p className="text-muted-foreground mt-1">{t("dash_subtitle")}</p>
+    <div className="space-y-10 max-w-6xl mx-auto pb-16 px-4 md:px-8 mt-6">
+      <div className="flex flex-col mb-2">
+        <h2 className="text-3xl md:text-4xl font-display font-bold tracking-tight" style={{ color: "hsl(222 47% 12%)" }}>{t("dash_title")}</h2>
+        <p className="text-base md:text-lg text-muted-foreground mt-2 font-medium" style={{ color: "hsl(215 16% 56%)" }}>{t("dash_subtitle")}</p>
       </div>
 
       <Tabs defaultValue="weather" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-8">
-          <TabsTrigger value="weather" className="text-base py-3">{t("tab_weather")}</TabsTrigger>
-          <TabsTrigger value="advisory" className="text-base py-3">{t("tab_advisory")}</TabsTrigger>
-          <TabsTrigger value="livestock" className="text-base py-3">{t("tab_livestock")}</TabsTrigger>
+        <TabsList className="flex w-full mb-8 bg-slate-100/60 backdrop-blur-sm p-2 rounded-2xl border border-slate-200 shadow-inner relative z-10">
+          <TabsTrigger
+            value="weather"
+            className="flex-1 text-[15px] font-semibold py-3.5 rounded-xl text-slate-600 hover:text-emerald-700 hover:bg-emerald-50/50 data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-500 data-[state=active]:to-teal-500 data-[state=active]:text-white data-[state=active]:shadow-[0_8px_16px_-6px_rgba(16,185,129,0.6)] transition-all duration-300 transform data-[state=active]:scale-[1.02] z-20"
+          >
+            {t("tab_weather")}
+          </TabsTrigger>
+          <TabsTrigger
+            value="advisory"
+            className="flex-1 text-[15px] font-semibold py-3.5 rounded-xl text-slate-600 hover:text-blue-700 hover:bg-blue-50/50 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-indigo-500 data-[state=active]:text-white data-[state=active]:shadow-[0_8px_16px_-6px_rgba(59,130,246,0.6)] transition-all duration-300 transform data-[state=active]:scale-[1.02] z-20 mx-1"
+          >
+            {t("tab_advisory")}
+          </TabsTrigger>
+          <TabsTrigger
+            value="livestock"
+            className="flex-1 text-[15px] font-semibold py-3.5 rounded-xl text-slate-600 hover:text-amber-700 hover:bg-amber-50/50 data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-500 data-[state=active]:to-orange-500 data-[state=active]:text-white data-[state=active]:shadow-[0_8px_16px_-6px_rgba(245,158,11,0.6)] transition-all duration-300 transform data-[state=active]:scale-[1.02] z-20"
+          >
+            {t("tab_livestock")}
+          </TabsTrigger>
         </TabsList>
 
         {/* TAB 1: WEATHER & ALERTS */}
