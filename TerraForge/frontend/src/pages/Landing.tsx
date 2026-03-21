@@ -1,7 +1,9 @@
 import { motion } from "framer-motion";
-import { ArrowRight, Flame, Wind, Wheat, Beef, TrendingUp, ChevronDown, Satellite, Activity, Globe2, Sparkles, Shield } from "lucide-react";
+import { ArrowRight, Flame, Wind, Wheat, Beef, TrendingUp, ChevronDown, Satellite, Activity, Globe2, Sparkles, Shield, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { LanguageSelector } from "@/components/ui/LanguageSelector";
 import FeaturesSection from "@/components/landing/FeaturesSection";
 import AboutSection from "@/components/landing/AboutSection";
 import StatsSection from "@/components/landing/StatsSection";
@@ -51,6 +53,9 @@ const cascadeSteps = [
 ];
 
 const Landing = () => {
+  const { t } = useTranslation();
+  const role = localStorage.getItem("tf_role");
+
   return (
     <div className="min-h-screen" style={{ background: "linear-gradient(160deg, hsl(210 40% 98%) 0%, hsl(210 40% 97%) 50%, hsl(217 40% 96%) 100%)" }}>
 
@@ -73,14 +78,25 @@ const Landing = () => {
 
           {/* Nav actions */}
           <div className="flex items-center gap-2">
-            <Link to="/auth/login">
-              <Button variant="ghost" size="sm" className="text-sm font-medium">Log in</Button>
-            </Link>
-            <Link to="/auth/register">
-              <Button size="sm" className="btn-primary text-white border-0 h-8">
-                Get Started <ArrowRight className="w-3.5 h-3.5" />
-              </Button>
-            </Link>
+            <LanguageSelector />
+            {role ? (
+              <Link to={`/dashboard/${role}`}>
+                <Button size="sm" className="btn-primary text-white border-0 h-8">
+                  Go to Dashboard
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/auth/login">
+                  <Button variant="ghost" size="sm" className="text-sm font-medium">{t("nav_login", "Log in")}</Button>
+                </Link>
+                <Link to="/auth/register">
+                  <Button size="sm" className="btn-primary text-white border-0 h-8">
+                    {t("nav_register", "Get Started")} <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </nav>
@@ -111,16 +127,26 @@ const Landing = () => {
 
             {/* CTA row */}
             <div className="flex flex-wrap gap-4 mb-12">
-              <Link to="/auth/register">
-                <button className="btn-primary text-base px-7 py-3.5 h-auto rounded-xl shadow-lg">
-                  Start Monitoring <ArrowRight className="w-4 h-4 ml-1" />
-                </button>
-              </Link>
-              <Link to="/auth/login">
-                <button className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-base font-semibold border transition-all duration-200 hover:shadow-md h-auto" style={{ borderColor: "hsl(214 32% 84%)", color: "hsl(222 47% 15%)", background: "rgba(255,255,255,0.8)" }}>
-                  View Demo
-                </button>
-              </Link>
+              {role ? (
+                <Link to={`/dashboard/${role}`}>
+                  <button className="btn-primary text-base px-7 py-3.5 h-auto rounded-xl shadow-lg inline-flex items-center gap-2 text-white border-0">
+                    Enter Dashboard <ArrowRight className="w-4 h-4" />
+                  </button>
+                </Link>
+              ) : (
+                <>
+                  <Link to="/auth/register">
+                    <button className="btn-primary text-base px-7 py-3.5 h-auto rounded-xl shadow-lg inline-flex items-center gap-2 text-white border-0">
+                      Start Monitoring <ArrowRight className="w-4 h-4 ml-1" />
+                    </button>
+                  </Link>
+                  <Link to="/auth/login">
+                    <button className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-base font-semibold border transition-all duration-200 hover:shadow-md h-auto" style={{ borderColor: "hsl(214 32% 84%)", color: "hsl(222 47% 15%)", background: "rgba(255,255,255,0.8)" }}>
+                      View Demo
+                    </button>
+                  </Link>
+                </>
+              )}
             </div>
 
             {/* Trust row */}
@@ -140,55 +166,55 @@ const Landing = () => {
 
           {/* Right column — Cascade Effect Card */}
           <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.18, duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="card-glass rounded-2xl p-6 shadow-lg"
-        >
-          {/* Card header */}
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold mb-0.5">The Cascade Effect</p>
-              <p className="text-sm font-semibold" style={{ color: "hsl(222 47% 12%)" }}>Wildfire → Economic Impact</p>
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.18, duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="card-glass rounded-2xl p-6 shadow-lg"
+          >
+            {/* Card header */}
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold mb-0.5">The Cascade Effect</p>
+                <p className="text-sm font-semibold" style={{ color: "hsl(222 47% 12%)" }}>Wildfire → Economic Impact</p>
+              </div>
+              <span className="badge-live text-[10px]">
+                Live
+              </span>
             </div>
-            <span className="badge-live text-[10px]">
-              Live
-            </span>
-          </div>
 
-          {/* Cascade steps */}
-          <div className="space-y-0">
-            {cascadeSteps.map((step, i) => (
-              <motion.div
-                key={step.label}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3 + i * 0.08, duration: 0.5 }}
-              >
-                {/* Step row */}
-                <div className="flex items-center gap-3 p-2.5 rounded-xl transition-colors hover:bg-white/60">
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${step.iconClass}`} style={{ boxShadow: `0 2px 6px ${step.accent}22` }}>
-                    <step.icon className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold" style={{ color: "hsl(222 47% 12%)" }}>{step.label}</span>
+            {/* Cascade steps */}
+            <div className="space-y-0">
+              {cascadeSteps.map((step, i) => (
+                <motion.div
+                  key={step.label}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 + i * 0.08, duration: 0.5 }}
+                >
+                  {/* Step row */}
+                  <div className="flex items-center gap-3 p-2.5 rounded-xl transition-colors hover:bg-white/60">
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${step.iconClass}`} style={{ boxShadow: `0 2px 6px ${step.accent}22` }}>
+                      <step.icon className="w-4 h-4" />
                     </div>
-                    <p className="text-[11px] truncate" style={{ color: "hsl(215 16% 56%)" }}>{step.desc}</p>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold" style={{ color: "hsl(222 47% 12%)" }}>{step.label}</span>
+                      </div>
+                      <p className="text-[11px] truncate" style={{ color: "hsl(215 16% 56%)" }}>{step.desc}</p>
+                    </div>
                   </div>
-                </div>
 
-                {/* Connector */}
-                {i < cascadeSteps.length - 1 && (
-                  <div className="ml-7 flex items-center gap-1 py-0.5" style={{ color: "hsl(215 16% 70%)" }}>
-                    <div className="w-px h-4" style={{ background: "linear-gradient(to bottom, hsl(214 32% 85%), hsl(214 32% 91%))" }} />
-                    <ChevronDown className="w-2.5 h-2.5 -ml-px" />
-                  </div>
-                )}
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
+                  {/* Connector */}
+                  {i < cascadeSteps.length - 1 && (
+                    <div className="ml-7 flex items-center gap-1 py-0.5" style={{ color: "hsl(215 16% 70%)" }}>
+                      <div className="w-px h-4" style={{ background: "linear-gradient(to bottom, hsl(214 32% 85%), hsl(214 32% 91%))" }} />
+                      <ChevronDown className="w-2.5 h-2.5 -ml-px" />
+                    </div>
+                  )}
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
         </div>
       </section>
 

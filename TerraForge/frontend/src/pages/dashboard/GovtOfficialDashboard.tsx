@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Activity, Flame, Wind, Droplets, Thermometer, CheckCircle, Brain, AlertTriangle, Loader2, Map as MapIcon, CloudRain } from "lucide-react";
 import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import { useTranslation } from "react-i18next";
 
 const envMetrics = [
     { label: "PM2.5", value: "287", unit: "µg/m³", icon: Wind, status: "critical" },
@@ -82,11 +83,12 @@ const LIVE_AI_RECOMMENDATIONS = [
 ];
 
 const GovtOfficialDashboard = () => {
+    const { t } = useTranslation();
     const [isSimulatingManual, setIsSimulatingManual] = useState(false);
     const [isSimulatingLive, setIsSimulatingLive] = useState(false);
     const [manualSimulationResult, setManualSimulationResult] = useState<any>(null);
     const [liveSimulationResult, setLiveSimulationResult] = useState<any>(null);
-    
+
     const [weatherData, setWeatherData] = useState({ temp: 30, humidity: 80, wind: 20, rain: 45 });
     const { toast } = useToast();
 
@@ -161,8 +163,8 @@ const GovtOfficialDashboard = () => {
         <div className="space-y-6 max-w-[1400px] mx-auto">
 
             <div className="mb-8">
-                <h2 className="text-3xl font-bold tracking-tight text-foreground">Government Command Center</h2>
-                <p className="text-muted-foreground mt-1">Live tracking and predictive policy modeling for TerraForge.</p>
+                <h2 className="text-3xl font-bold tracking-tight text-foreground">{t("dash_govt_title")}</h2>
+                <p className="text-muted-foreground mt-1">{t("dash_govt_subtitle")}</p>
             </div>
 
             {/* Metrics Row */}
@@ -192,7 +194,7 @@ const GovtOfficialDashboard = () => {
 
                     {/* LIVE DASHBOARD TAB (Map + Live AI Generator) */}
                     <TabsContent value="dashboard" className="focus:outline-none space-y-6">
-                        
+
                         {/* Map Block */}
                         <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col">
                             <div className="p-5 border-b border-slate-200 bg-slate-50/80 rounded-t-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -203,11 +205,11 @@ const GovtOfficialDashboard = () => {
                                     <p className="text-sm text-slate-500 mt-1">Multi-layered geographic monitoring of critical environmental and administrative sectors.</p>
                                 </div>
                                 <div className="flex bg-white px-3 py-2 rounded-lg border border-slate-200 shadow-sm gap-4 flex-wrap justify-end">
-                                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#f97316]"></div><span className="text-xs font-bold text-slate-700">AQI</span></div>
-                                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#64748b]"></div><span className="text-xs font-bold text-slate-700">CO2</span></div>
-                                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#06b6d4]"></div><span className="text-xs font-bold text-slate-700">Water</span></div>
-                                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#22c55e]"></div><span className="text-xs font-bold text-slate-700">Agriculture</span></div>
-                                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#8b5cf6]"></div><span className="text-xs font-bold text-slate-700">Cattle</span></div>
+                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#f97316]"></div><span className="text-xs font-bold text-slate-700">AQI</span></div>
+                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#64748b]"></div><span className="text-xs font-bold text-slate-700">CO2</span></div>
+                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#06b6d4]"></div><span className="text-xs font-bold text-slate-700">Water</span></div>
+                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#22c55e]"></div><span className="text-xs font-bold text-slate-700">Agriculture</span></div>
+                                    <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#8b5cf6]"></div><span className="text-xs font-bold text-slate-700">Cattle</span></div>
                                 </div>
                             </div>
                             <div style={{ height: 600 }} className="relative z-10 w-full overflow-hidden rounded-b-xl">
@@ -265,18 +267,18 @@ const GovtOfficialDashboard = () => {
                                     </div>
                                 </div>
                             </div>
-                            
+
                             {!liveSimulationResult && (
                                 <div className="flex justify-center py-4">
-                                    <Button 
-                                        onClick={handleRunLiveSimulation} 
+                                    <Button
+                                        onClick={handleRunLiveSimulation}
                                         disabled={isSimulatingLive}
                                         className="bg-[#0ea5e9] hover:bg-[#0284c7] text-white font-bold px-10 py-6 h-auto text-lg w-full max-w-md shadow-lg shadow-sky-200 transition-all rounded-full"
                                     >
                                         {isSimulatingLive ? (
-                                        <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Fetching Models...</>
+                                            <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Fetching Models...</>
                                         ) : (
-                                        <><Brain className="mr-2 h-5 w-5" /> Generate 3-Tier Policy Strategy</>
+                                            <><Brain className="mr-2 h-5 w-5" /> Generate 3-Tier Policy Strategy</>
                                         )}
                                     </Button>
                                 </div>
@@ -284,7 +286,7 @@ const GovtOfficialDashboard = () => {
 
                             {/* AI Models Output */}
                             {liveSimulationResult && (
-                                <motion.div 
+                                <motion.div
                                     initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}
                                     className="pt-6"
                                 >
@@ -338,7 +340,7 @@ const GovtOfficialDashboard = () => {
                                 <div>
                                     <h3 className="text-xl font-bold text-slate-900">What If? Scenario Testing</h3>
                                     <p className="text-sm text-slate-600 mt-1 leading-relaxed">
-                                        Manually enter hypothetical government data and run the offline ML models to verify logic outputs. 
+                                        Manually enter hypothetical government data and run the offline ML models to verify logic outputs.
                                         Judges can confirm the models respond to extreme ranges by changing inputs and observing predictions here in Sandbox mode.
                                     </p>
                                 </div>
@@ -346,124 +348,124 @@ const GovtOfficialDashboard = () => {
 
                             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 lg:p-10 max-w-5xl mx-auto">
                                 <h4 className="text-lg font-bold text-indigo-600 mb-6 pb-2 border-b border-indigo-100">Manual Sandbox Form</h4>
-                                
+
                                 <div className="grid md:grid-cols-2 gap-x-12 gap-y-6">
                                     {/* COLUMN 1: WEATHER */}
                                     <div className="space-y-5">
                                         <h5 className="font-bold text-[#0ea5e9] tracking-wide mb-4">WEATHER PARAMETERS</h5>
-                                        
+
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulated temperature (°C)</Label>
-                                        <Input type="number" defaultValue={30} className="bg-slate-50 border-slate-200 focus:bg-white" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: -10 to 50</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulated temperature (°C)</Label>
+                                            <Input type="number" defaultValue={30} className="bg-slate-50 border-slate-200 focus:bg-white" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: -10 to 50</p>
                                         </div>
 
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulated Humidity (%)</Label>
-                                        <Input type="number" defaultValue={80} className="bg-slate-50 border-slate-200 focus:bg-white" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 100</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulated Humidity (%)</Label>
+                                            <Input type="number" defaultValue={80} className="bg-slate-50 border-slate-200 focus:bg-white" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 100</p>
                                         </div>
 
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulated Wind speed (km/h)</Label>
-                                        <Input type="number" defaultValue={20} className="bg-slate-50 border-slate-200 focus:bg-white" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 60</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulated Wind speed (km/h)</Label>
+                                            <Input type="number" defaultValue={20} className="bg-slate-50 border-slate-200 focus:bg-white" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 60</p>
                                         </div>
 
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulated rainfall (mm)</Label>
-                                        <Input type="number" defaultValue={45} className="bg-slate-50 border-slate-200 focus:bg-white" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 200</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulated rainfall (mm)</Label>
+                                            <Input type="number" defaultValue={45} className="bg-slate-50 border-slate-200 focus:bg-white" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 200</p>
                                         </div>
 
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Rainfall last 12 months (mm total)</Label>
-                                        <Input type="number" defaultValue={1487} className="bg-slate-50 border-slate-200 focus:bg-white" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 3000</p>
-                                        <p className="text-xs text-slate-500 mt-1">Average per month used for model: 123.9 mm</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Rainfall last 12 months (mm total)</Label>
+                                            <Input type="number" defaultValue={1487} className="bg-slate-50 border-slate-200 focus:bg-white" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 3000</p>
+                                            <p className="text-xs text-slate-500 mt-1">Average per month used for model: 123.9 mm</p>
                                         </div>
 
                                         <div className="flex items-center space-x-2 pt-2">
-                                        <Checkbox id="storm" className="border-slate-400 border-2" />
-                                        <Label htmlFor="storm" className="text-sm font-medium text-slate-800 cursor-pointer">Recent storm or flood</Label>
+                                            <Checkbox id="storm" className="border-slate-400 border-2" />
+                                            <Label htmlFor="storm" className="text-sm font-medium text-slate-800 cursor-pointer">Recent storm or flood</Label>
                                         </div>
 
                                         <div className="pt-2">
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Air Quality Index (AQI)</Label>
-                                        <Input type="number" defaultValue={141} className="bg-slate-50 border-slate-200 focus:bg-white" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 500</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Air Quality Index (AQI)</Label>
+                                            <Input type="number" defaultValue={141} className="bg-slate-50 border-slate-200 focus:bg-white" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 500</p>
                                         </div>
                                     </div>
 
                                     {/* COLUMN 2: OPERATIONS */}
                                     <div className="space-y-5">
                                         <h5 className="font-bold text-orange-500 tracking-wide mb-4">AGRICULTURE SCENARIOS</h5>
-                                        
+
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulate Stubble Fires (hotspots)</Label>
-                                        <Input type="number" defaultValue={183} className="bg-slate-50 border-slate-200 focus:bg-white" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 500</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Simulate Stubble Fires (hotspots)</Label>
+                                            <Input type="number" defaultValue={183} className="bg-slate-50 border-slate-200 focus:bg-white" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 0 to 500</p>
                                         </div>
 
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Estimated Crop Yield Impact (tons/ha)</Label>
-                                        <Input type="number" defaultValue={4.2} className="bg-slate-50 border-slate-200 focus:bg-white" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 1.0 to 10.0</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Estimated Crop Yield Impact (tons/ha)</Label>
+                                            <Input type="number" defaultValue={4.2} className="bg-slate-50 border-slate-200 focus:bg-white" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 1.0 to 10.0</p>
                                         </div>
 
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Policy Enforcement Strictness Multiplier</Label>
-                                        <Input type="number" defaultValue={1.7951726} disabled className="bg-slate-100 border-slate-200 text-slate-500" />
-                                        <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 1.2 to 2.2</p>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-1.5 block">Policy Enforcement Strictness Multiplier</Label>
+                                            <Input type="number" defaultValue={1.7951726} disabled className="bg-slate-100 border-slate-200 text-slate-500" />
+                                            <p className="text-xs text-red-500 mt-1.5 font-medium">Range: 1.2 to 2.2</p>
                                         </div>
 
                                         <div>
-                                        <Label className="text-sm font-semibold text-slate-700 mb-3 block">High Vulnerability Districts</Label>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="flex items-center space-x-2">
-                                                <Checkbox id="ludhiana" defaultChecked className="border-slate-400 border-2" />
-                                                <Label htmlFor="ludhiana" className="text-sm cursor-pointer">Ludhiana</Label>
+                                            <Label className="text-sm font-semibold text-slate-700 mb-3 block">High Vulnerability Districts</Label>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="flex items-center space-x-2">
+                                                    <Checkbox id="ludhiana" defaultChecked className="border-slate-400 border-2" />
+                                                    <Label htmlFor="ludhiana" className="text-sm cursor-pointer">Ludhiana</Label>
+                                                </div>
+                                                <div className="flex items-center space-x-2">
+                                                    <Checkbox id="patiala" className="border-slate-400 border-2" />
+                                                    <Label htmlFor="patiala" className="text-sm cursor-pointer">Patiala</Label>
+                                                </div>
+                                                <div className="flex items-center space-x-2">
+                                                    <Checkbox id="karnal" className="border-slate-400 border-2" />
+                                                    <Label htmlFor="karnal" className="text-sm cursor-pointer">Karnal</Label>
+                                                </div>
+                                                <div className="flex items-center space-x-2">
+                                                    <Checkbox id="jalandhar" className="border-slate-400 border-2" />
+                                                    <Label htmlFor="jalandhar" className="text-sm cursor-pointer">Jalandhar</Label>
+                                                </div>
                                             </div>
-                                            <div className="flex items-center space-x-2">
-                                                <Checkbox id="patiala" className="border-slate-400 border-2" />
-                                                <Label htmlFor="patiala" className="text-sm cursor-pointer">Patiala</Label>
-                                            </div>
-                                            <div className="flex items-center space-x-2">
-                                                <Checkbox id="karnal" className="border-slate-400 border-2" />
-                                                <Label htmlFor="karnal" className="text-sm cursor-pointer">Karnal</Label>
-                                            </div>
-                                            <div className="flex items-center space-x-2">
-                                                <Checkbox id="jalandhar" className="border-slate-400 border-2" />
-                                                <Label htmlFor="jalandhar" className="text-sm cursor-pointer">Jalandhar</Label>
-                                            </div>
-                                        </div>
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Analyze Button */}
                                 <div className="mt-10 border-t border-slate-200 pt-8 flex justify-center">
-                                    <Button 
-                                        onClick={handleRunManualSimulation} 
+                                    <Button
+                                        onClick={handleRunManualSimulation}
                                         disabled={isSimulatingManual}
                                         className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-10 py-6 h-auto text-lg w-full max-w-md shadow-lg shadow-indigo-200 transition-all"
                                     >
                                         {isSimulatingManual ? (
-                                        <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Running Sandbox offline...</>
+                                            <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Running Sandbox offline...</>
                                         ) : (
-                                        <><Brain className="mr-2 h-5 w-5" /> Analyze Scenario Offline</>
+                                            <><Brain className="mr-2 h-5 w-5" /> Analyze Scenario Offline</>
                                         )}
                                     </Button>
                                 </div>
 
                                 {/* AI Models Output */}
                                 {manualSimulationResult && (
-                                    <motion.div 
-                                    initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}
-                                    className="mt-12 p-8 bg-[#f8fafc] border-2 border-indigo-100 rounded-2xl shadow-inner relative overflow-hidden"
+                                    <motion.div
+                                        initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}
+                                        className="mt-12 p-8 bg-[#f8fafc] border-2 border-indigo-100 rounded-2xl shadow-inner relative overflow-hidden"
                                     >
                                         <div className="absolute top-0 right-0 p-32 bg-indigo-50 rounded-full blur-3xl opacity-50 -z-10 translate-x-1/2 -translate-y-1/2" />
-                                        
+
                                         <div className="flex items-center gap-3 mb-8">
                                             <div className="p-2 bg-indigo-100 rounded-lg"><Brain className="w-8 h-8 text-indigo-700" /></div>
                                             <div>
@@ -471,7 +473,7 @@ const GovtOfficialDashboard = () => {
                                                 <p className="text-sm text-slate-500 font-medium mt-1">Based on manual hypothetical parameters</p>
                                             </div>
                                         </div>
-                                    
+
                                         <div className="flex flex-col gap-8">
                                             <div className="grid md:grid-cols-3 gap-6">
                                                 <div className="bg-white border-2 border-red-100 rounded-xl p-6 flex flex-col items-center justify-center text-center shadow-sm relative overflow-hidden">
@@ -480,7 +482,7 @@ const GovtOfficialDashboard = () => {
                                                     <p className="text-6xl font-black text-red-600 drop-shadow-sm">{manualSimulationResult.predictedAqi}</p>
                                                     <Badge className="bg-red-500 text-white mt-4 pointer-events-none text-xs px-3 py-1">Critical Hazard Level</Badge>
                                                 </div>
-                                                
+
                                                 <div className="md:col-span-2 bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
                                                     <h5 className="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2"><Activity className="w-4 h-4" /> Health & Economic Impact Assessment</h5>
                                                     <p className="text-base text-slate-700 leading-relaxed font-medium">{manualSimulationResult.healthImpact}</p>

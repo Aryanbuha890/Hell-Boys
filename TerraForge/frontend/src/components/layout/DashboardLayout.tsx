@@ -1,9 +1,12 @@
+import { useTranslation } from "react-i18next";
 import { Link, Outlet, useNavigate } from "react-router-dom";
 import { Bell, Globe2, LogOut, ChevronDown } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { LanguageSelector } from "@/components/ui/LanguageSelector";
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 const roleConfig: Record<string, { label: string; accent: string; bg: string; border: string }> = {
   public: {
@@ -22,6 +25,7 @@ const roleConfig: Record<string, { label: string; accent: string; bg: string; bo
 
 const DashboardLayout = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [role, setRole] = useState("public");
 
   useEffect(() => {
@@ -33,7 +37,8 @@ const DashboardLayout = () => {
     }
   }, [navigate]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     localStorage.removeItem("tf_role");
     localStorage.removeItem("tf_user");
     navigate("/");
@@ -63,22 +68,11 @@ const DashboardLayout = () => {
               className="hidden sm:inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border"
               style={{ background: rc.bg, color: rc.accent, borderColor: rc.border }}
             >
-              {rc.label}
+              {role === "public" ? t("dash_public", "Public") : role === "official" ? t("dash_official", "Govt Official") : rc.label}
             </span>
 
             {/* Language switcher */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
-                  <Globe2 className="w-4 h-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem>English</DropdownMenuItem>
-                <DropdownMenuItem>हिन्दी</DropdownMenuItem>
-                <DropdownMenuItem>ਪੰਜਾਬੀ</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <LanguageSelector />
 
             {/* Notifications */}
             <Button variant="ghost" size="icon" className="h-8 w-8 relative">
@@ -97,8 +91,8 @@ const DashboardLayout = () => {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={handleLogout} className="text-red-500 font-medium">
-                  <LogOut className="w-4 h-4 mr-2" /> Log out
+                <DropdownMenuItem onClick={handleLogout} className="text-red-500 font-medium cursor-pointer">
+                  <LogOut className="w-4 h-4 mr-2" /> {t("dash_logout", "Log out")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
