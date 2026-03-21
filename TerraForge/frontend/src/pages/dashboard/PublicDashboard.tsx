@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import {
   ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from "recharts";
-import { useTranslation } from "react-i18next";
+import MandiPrices from "../../components/dashboard/MandiPrices";
 
 const farmerAlerts = [
   { severity: "critical", text: "AQI exceeds 400 in Sangrur — respiratory advisory issued", time: "12 min ago" },
@@ -244,8 +244,9 @@ const PublicDashboard = () => {
 
         {/* TAB 2: AI ADVISORY & MARKETS */}
         <TabsContent value="advisory" className="space-y-8 focus:outline-none">
-          <div className="grid md:grid-cols-2 gap-8">
-            <motion.div initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} className="flex flex-col bg-card border border-border rounded-xl p-6 shadow-sm h-[400px] relative overflow-hidden">
+          <div className="flex flex-col gap-8">
+            {/* AI Assistant - Upper Section */}
+            <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col bg-card border border-border rounded-xl p-6 shadow-sm h-[400px] relative overflow-hidden max-w-3xl mx-auto w-full">
               <div className="mb-6 flex justify-between items-center z-10">
                 <div>
                   <h3 className="text-lg font-semibold text-foreground">Kisan AI Assistant</h3>
@@ -255,27 +256,27 @@ const PublicDashboard = () => {
               </div>
 
               <div className="flex-1 bg-secondary/30 rounded-lg border border-border/50 mb-6 p-4 flex flex-col justify-end overflow-y-auto space-y-4 z-10">
-                <div className="flex items-start gap-4 w-5/6">
-                  <div className="w-8 h-8 rounded-full bg-terra-green/20 flex items-center justify-center shrink-0">
-                    <Mic className="w-4 h-4 text-terra-green" />
-                  </div>
-                  <div className="bg-card border border-border p-3 rounded-2xl rounded-tl-sm shadow-sm text-sm text-foreground">
-                    Namaste! You can ask me questions like: "Is this season good for planting wheat?" or "How to protect crops from frost?"
-                  </div>
-                </div>
-                <AnimatePresence>
-                  {recording && (
-                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="flex justify-center py-2">
-                      <span className="flex items-center gap-2 text-sm font-medium text-red-500 bg-red-500/10 px-4 py-1.5 rounded-full">
-                        <span className="relative flex h-2.5 w-2.5">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
-                        </span>
-                        Listening...
-                      </span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                 <div className="flex items-start gap-4 w-11/12 lg:w-5/6">
+                   <div className="w-8 h-8 rounded-full bg-terra-green/20 flex items-center justify-center shrink-0">
+                     <Mic className="w-4 h-4 text-terra-green" />
+                   </div>
+                   <div className="bg-card border border-border p-3 rounded-2xl rounded-tl-sm shadow-sm text-sm text-foreground">
+                     Namaste! You can ask me questions like: "Is this season good for planting wheat?" or "How to protect crops from frost?"
+                   </div>
+                 </div>
+                 <AnimatePresence>
+                   {recording && (
+                     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="flex justify-center py-2">
+                       <span className="flex items-center gap-2 text-sm font-medium text-red-500 bg-red-500/10 px-4 py-1.5 rounded-full">
+                         <span className="relative flex h-2.5 w-2.5">
+                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
+                         </span>
+                         Listening...
+                       </span>
+                     </motion.div>
+                   )}
+                 </AnimatePresence>
               </div>
 
               <div className="z-10 space-y-4">
@@ -312,28 +313,9 @@ const PublicDashboard = () => {
               <Mic className="absolute -bottom-8 -right-8 w-48 h-48 text-primary/5 pointer-events-none" />
             </motion.div>
 
-            <motion.div initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} className="bg-card border border-border rounded-xl p-6 shadow-sm h-[400px] flex flex-col">
-              <div className="mb-6 flex justify-between items-center">
-                <h3 className="text-lg font-semibold text-foreground">Live Mandi Prices</h3>
-                <Badge variant="outline" className="font-mono bg-secondary border-border text-xs">Updated: 1h ago</Badge>
-              </div>
-
-              <div className="flex-1 overflow-y-auto pr-2 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  {prices.map((p) => (
-                    <div key={p.name} className="bg-secondary/50 border border-border rounded-xl p-4 text-center shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all group">
-                      <div className="text-3xl mb-2 group-hover:scale-110 transition-transform">{p.crop}</div>
-                      <div className="text-sm font-medium text-muted-foreground">{p.name}</div>
-                      <div className="font-mono text-lg font-bold mt-1 text-foreground">{p.price}</div>
-                      <Badge variant="outline" className={`mt-2 ${p.trend === "up" ? "text-green-600 border-green-200 bg-green-500/10" : "text-red-600 border-red-200 bg-red-500/10"
-                        } rounded-full`}>
-                        {p.trend === "up" ? <TrendingUp className="w-3.5 h-3.5 mr-1" /> : <TrendingDown className="w-3.5 h-3.5 mr-1" />}
-                        {p.trend === "up" ? "+2.4%" : "-1.8%"}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            {/* Live Mandi Prices - Lower Section (Full Width Desktop) */}
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="w-full">
+               <MandiPrices />
             </motion.div>
           </div>
         </TabsContent>
