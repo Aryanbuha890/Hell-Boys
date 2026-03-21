@@ -326,6 +326,7 @@ const GovtOfficialDashboard = () => {
                 title: rec.title,
                 desc: rec.desc,
                 confidence: rec.confidence || 90,
+                type: rec.type || "Offline Policy",
             }));
 
             setManualSimulationResult({
@@ -385,17 +386,18 @@ const GovtOfficialDashboard = () => {
         }
     };
 
-    const handleDownloadReport = async () => {
-        const activeSimulation = liveSimulationResult || manualSimulationResult;
+    const handleDownloadReport = async (type: "live" | "manual") => {
+        const activeSimulation = type === "live" ? liveSimulationResult : manualSimulationResult;
+        if (!activeSimulation) return;
         
         const reportData = {
             metrics: weatherData,
-            simulationResult: activeSimulation ? {
+            simulationResult: {
                 predictedAqi: activeSimulation.predictedAqi,
                 healthImpact: activeSimulation.healthImpact
-            } : undefined,
-            recommendations: LIVE_AI_RECOMMENDATIONS,
-            title: t("dash_govt_title"),
+            },
+            recommendations: activeSimulation.recommendations || LIVE_AI_RECOMMENDATIONS,
+            title: type === "live" ? t("dash_govt_title") : "Sandbox Simulator Intelligence",
             timestamp: new Date().toLocaleString()
         };
 
@@ -428,14 +430,6 @@ const GovtOfficialDashboard = () => {
                     <h2 className="text-3xl font-bold tracking-tight text-foreground">{t("dash_govt_title")}</h2>
                     <p className="text-muted-foreground mt-1">{t("dash_govt_subtitle")}</p>
                 </div>
-                <Button 
-                    onClick={handleDownloadReport}
-                    variant="outline" 
-                    className="flex items-center gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                >
-                    <FileDown className="w-4 h-4" />
-                    Export Intelligence Report
-                </Button>
             </div>
 
             {/* Metrics Row */}
@@ -612,6 +606,16 @@ const GovtOfficialDashboard = () => {
                                     initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}
                                     className="pt-6"
                                 >
+                                    <div className="flex justify-end mb-4">
+                                        <Button 
+                                            onClick={() => handleDownloadReport('live')}
+                                            variant="outline" 
+                                            className="flex items-center gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                                        >
+                                            <FileDown className="w-4 h-4" />
+                                            Export Live Intelligence
+                                        </Button>
+                                    </div>
                                     <div className="grid md:grid-cols-3 gap-6 mb-8">
                                         <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col items-center justify-center text-center shadow-sm">
                                             <p className="text-xs font-bold text-slate-400 mb-1 uppercase tracking-wide">Live Predicted AQI Effect</p>
@@ -788,12 +792,22 @@ const GovtOfficialDashboard = () => {
                                     >
                                         <div className="absolute top-0 right-0 p-32 bg-indigo-50 rounded-full blur-3xl opacity-50 -z-10 translate-x-1/2 -translate-y-1/2" />
 
-                                        <div className="flex items-center gap-3 mb-8">
-                                            <div className="p-2 bg-indigo-100 rounded-lg"><Brain className="w-8 h-8 text-indigo-700" /></div>
-                                            <div>
-                                                <h3 className="text-2xl font-extrabold text-slate-800">Sandbox AI Output</h3>
-                                                <p className="text-sm text-slate-500 font-medium mt-1">Based on manual hypothetical parameters</p>
+                                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 relative z-10">
+                                            <div className="flex items-center gap-3">
+                                                <div className="p-2 bg-indigo-100 rounded-lg"><Brain className="w-8 h-8 text-indigo-700" /></div>
+                                                <div>
+                                                    <h3 className="text-2xl font-extrabold text-slate-800">Sandbox AI Output</h3>
+                                                    <p className="text-sm text-slate-500 font-medium mt-1">Based on manual hypothetical parameters</p>
+                                                </div>
                                             </div>
+                                            <Button 
+                                                onClick={() => handleDownloadReport('manual')}
+                                                variant="outline" 
+                                                className="flex items-center gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white"
+                                            >
+                                                <FileDown className="w-4 h-4" />
+                                                Export Sandbox Report
+                                            </Button>
                                         </div>
 
                                         <div className="flex flex-col gap-8">

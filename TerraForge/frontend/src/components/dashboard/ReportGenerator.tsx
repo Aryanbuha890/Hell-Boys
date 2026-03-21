@@ -159,14 +159,15 @@ export const generateIntelligenceReport = async (data: ReportData) => {
     doc.roundedRect(15, cursorY - 5, pageWidth - 30, 42, 2, 2, "D");
 
     // Side accent tab
-    const tabColor = rec.type.includes("Strict") ? [239, 68, 68] : rec.type.includes("Moderate") ? [245, 158, 11] : [34, 197, 94];
+    const typeStr = rec.type || "Policy";
+    const tabColor = typeStr.includes("Strict") ? [239, 68, 68] : typeStr.includes("Moderate") ? [245, 158, 11] : [34, 197, 94];
     doc.setFillColor(tabColor[0], tabColor[1], tabColor[2]);
     doc.rect(15, cursorY - 5, 2, 42, "F");
 
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
     doc.setFont("helvetica", "bold");
-    doc.text(`${rec.type}: ${rec.title}`, 22, cursorY + 5);
+    doc.text(`${typeStr}: ${rec.title}`, 22, cursorY + 5);
     
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
