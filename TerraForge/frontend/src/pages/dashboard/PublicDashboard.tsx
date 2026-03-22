@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapContainer, TileLayer, CircleMarker, Circle, Popup, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -150,6 +151,8 @@ const MapClickFetcher = ({ setMapMarkers }: { setMapMarkers: React.Dispatch<Reac
 const PublicDashboard = () => {
   const { t } = useTranslation();
   const [recording, setRecording] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") || "weather";
   const [policies, setPolicies] = useState(dummyPolicies);
   const [textQuery, setTextQuery] = useState("");
 
@@ -345,7 +348,7 @@ const PublicDashboard = () => {
         <p className="text-base md:text-lg text-muted-foreground mt-2 font-medium" style={{ color: "hsl(215 16% 56%)" }}>{t("dash_subtitle")}</p>
       </div>
 
-      <Tabs defaultValue="weather" className="w-full">
+      <Tabs value={activeTab} onValueChange={(val) => setSearchParams({ tab: val })} className="w-full">
         <TabsList className="flex w-full mb-8 bg-slate-100/60 backdrop-blur-sm p-2 rounded-2xl border border-slate-200 shadow-inner relative z-10">
           <TabsTrigger
             value="weather"

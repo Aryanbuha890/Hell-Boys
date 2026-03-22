@@ -1,6 +1,7 @@
-import { Globe2, Twitter, Github, Linkedin, Mail, Shield, FileText } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Globe2, Mail, Shield, FileText, ExternalLink } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { useToast } from "@/components/ui/use-toast";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +11,9 @@ import {
 } from "@/components/ui/dialog";
 
 const Footer = () => {
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const role = localStorage.getItem("tf_role");
   const [openPolicy, setOpenPolicy] = useState<"privacy" | "terms" | null>(null);
 
   const policies = {
@@ -74,52 +78,113 @@ const Footer = () => {
           <p className="text-sm leading-relaxed mb-6" style={{ color: "hsl(215 16% 44%)" }}>
             The Environmental Operating System for predicting, tracking, and mitigating disaster cascade effects in real-time.
           </p>
-          <div className="flex items-center gap-4">
-            <a href="#" className="p-2 rounded-full border border-gray-200 hover:bg-gray-50 transition-colors text-gray-500 hover:text-gray-900">
-              <Twitter className="w-4 h-4" />
-            </a>
-            <a href="#" className="p-2 rounded-full border border-gray-200 hover:bg-gray-50 transition-colors text-gray-500 hover:text-gray-900">
-              <Github className="w-4 h-4" />
-            </a>
-            <a href="#" className="p-2 rounded-full border border-gray-200 hover:bg-gray-50 transition-colors text-gray-500 hover:text-gray-900">
-              <Linkedin className="w-4 h-4" />
-            </a>
-          </div>
         </div>
 
         {/* Links Columns */}
         <div>
           <h3 className="font-semibold mb-4 text-sm uppercase tracking-wider" style={{ color: "hsl(222 47% 12%)" }}>Platform</h3>
           <ul className="space-y-3">
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>Wildfire Tracking</Link></li>
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>AQI Monitoring</Link></li>
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>Agriculture Insights</Link></li>
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>Economic Impact</Link></li>
+            <li>
+              <button 
+                onClick={() => role ? navigate(`/dashboard/official?tab=dashboard`) : navigate("/auth/login")} 
+                className="text-sm hover:underline text-left w-full" 
+                style={{ color: "hsl(215 16% 56%)" }}
+              >
+                Wildfire Tracking
+              </button>
+            </li>
+            <li>
+              <button 
+                onClick={() => role ? navigate(`/dashboard/public?tab=weather`) : navigate("/auth/login")} 
+                className="text-sm hover:underline text-left w-full" 
+                style={{ color: "hsl(215 16% 56%)" }}
+              >
+                AQI Monitoring
+              </button>
+            </li>
+            <li>
+              <button 
+                onClick={() => role ? navigate(`/dashboard/public?tab=advisory`) : navigate("/auth/login")} 
+                className="text-sm hover:underline text-left w-full" 
+                style={{ color: "hsl(215 16% 56%)" }}
+              >
+                Agriculture Insights
+              </button>
+            </li>
+            <li>
+              <button 
+                onClick={() => role ? navigate(`/dashboard/official?tab=dashboard`) : navigate("/auth/login")} 
+                className="text-sm hover:underline text-left w-full" 
+                style={{ color: "hsl(215 16% 56%)" }}
+              >
+                Economic Impact
+              </button>
+            </li>
           </ul>
         </div>
 
         <div>
           <h3 className="font-semibold mb-4 text-sm uppercase tracking-wider" style={{ color: "hsl(222 47% 12%)" }}>Resources</h3>
           <ul className="space-y-3">
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>Documentation</Link></li>
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>API Reference</Link></li>
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>Case Studies</Link></li>
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>Blog</Link></li>
+            <li>
+              <a 
+                href="https://openaq.org/" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="text-sm hover:underline flex items-center gap-2" 
+                style={{ color: "hsl(215 16% 56%)" }}
+              >
+                OpenAQ API <ExternalLink className="w-3 h-3" />
+              </a>
+            </li>
+            <li>
+              <a 
+                href="https://agmarknet.gov.in/" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="text-sm hover:underline flex items-center gap-2" 
+                style={{ color: "hsl(215 16% 56%)" }}
+              >
+                Mandi API <ExternalLink className="w-3 h-3" />
+              </a>
+            </li>
+            <li>
+              <a 
+                href="https://firms.modaps.eosdis.nasa.gov/" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="text-sm hover:underline flex items-center gap-2" 
+                style={{ color: "hsl(215 16% 56%)" }}
+              >
+                NASA FIRMS API <ExternalLink className="w-3 h-3" />
+              </a>
+            </li>
+            <li>
+              <a 
+                href="https://open-meteo.com/" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="text-sm hover:underline flex items-center gap-2" 
+                style={{ color: "hsl(215 16% 56%)" }}
+              >
+                Open-Meteo API <ExternalLink className="w-3 h-3" />
+              </a>
+            </li>
           </ul>
         </div>
 
         <div>
-          <h3 className="font-semibold mb-4 text-sm uppercase tracking-wider" style={{ color: "hsl(222 47% 12%)" }}>Company</h3>
-          <ul className="space-y-3">
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>About Us</Link></li>
-            <li><Link to="#" className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>Careers</Link></li>
-            <li><button onClick={() => setOpenPolicy("privacy")} className="text-sm hover:underline" style={{ color: "hsl(215 16% 56%)" }}>Privacy Policy</button></li>
-            <li>
-              <a href="mailto:contact@terraforge.io" className="text-sm flex items-center gap-2 hover:underline" style={{ color: "hsl(215 16% 56%)" }}>
-                <Mail className="w-4 h-4" /> Contact
-              </a>
-            </li>
-          </ul>
+           <h3 className="font-semibold mb-4 text-sm uppercase tracking-wider" style={{ color: "hsl(222 47% 12%)" }}>Contact</h3>
+           <ul className="space-y-3">
+             <li>
+               <button onClick={() => setOpenPolicy("privacy")} className="text-sm hover:underline text-left w-full" style={{ color: "hsl(215 16% 56%)" }}>Privacy Policy</button>
+             </li>
+             <li>
+               <a href="mailto:contact@terraforge.io" className="text-sm flex items-center gap-2 hover:underline" style={{ color: "hsl(215 16% 56%)" }}>
+                 <Mail className="w-4 h-4" /> contact@terraforge.io
+               </a>
+             </li>
+           </ul>
         </div>
       </div>
 
