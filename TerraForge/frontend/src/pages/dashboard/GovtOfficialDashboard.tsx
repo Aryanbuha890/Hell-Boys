@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -151,6 +152,8 @@ const GovtOfficialDashboard = () => {
     const [isSimulatingLive, setIsSimulatingLive] = useState(false);
     const [manualSimulationResult, setManualSimulationResult] = useState<any>(null);
     const [liveSimulationResult, setLiveSimulationResult] = useState<any>(null);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const activeTab = searchParams.get("tab") || "dashboard";
 
     const [weatherData, setWeatherData] = useState({ temp: 30, humidity: 80, wind: 20, rain: 45, pm25: 287, aqi: 141, fireZones: 23 });
 
@@ -456,7 +459,7 @@ const GovtOfficialDashboard = () => {
 
             {/* FULL WIDTH TABS */}
             <div className="w-full">
-                <Tabs defaultValue="dashboard" className="w-full">
+                <Tabs value={activeTab} onValueChange={(val) => setSearchParams({ tab: val })} className="w-full">
                     <TabsList className="mb-6 h-12">
                         <TabsTrigger value="dashboard" className="text-sm px-6">Live Territory Map</TabsTrigger>
                         <TabsTrigger value="simulator" className="text-sm px-6">What-If Policy Simulator</TabsTrigger>

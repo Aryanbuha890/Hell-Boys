@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { LanguageSelector } from "@/components/ui/LanguageSelector";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import Footer from "../landing/Footer";
 
 const roleConfig: Record<string, { label: string; accent: string; bg: string; border: string }> = {
   public: {
@@ -103,6 +104,7 @@ const DashboardLayout = () => {
       <main className="p-4 md:p-6 max-w-7xl mx-auto">
         <Outlet />
       </main>
+      <Footer />
     </div>
   );
 };
